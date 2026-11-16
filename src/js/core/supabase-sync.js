@@ -141,6 +141,7 @@ function applyRemoteRow(row, sourceLabel = 'nuvem') {
     if (!OPS.v63AreaOverrides) OPS.v63AreaOverrides = {};
     if (!OPS.v63StockOverrides) OPS.v63StockOverrides = {};
     if (!OPS.formulaLinks) OPS.formulaLinks = {};
+    if (!OPS.formulaOverrides) OPS.formulaOverrides = {};
     if (!OPS.weekWorkdays) OPS.weekWorkdays = {};
     window.OPS = OPS;
 
@@ -159,6 +160,7 @@ function applyRemoteRow(row, sourceLabel = 'nuvem') {
 
     const hadTableteV108 = Boolean(OPS && OPS.tableteClorUnificadoV108);
     const hadDorumV111 = Boolean(OPS && OPS.dorumPeracidUnificadoV111);
+    try { if (typeof window.applyFormulaOverrides === 'function') window.applyFormulaOverrides(); } catch (e) {}
     try { if (typeof window.v102Run === 'function') window.v102Run(); } catch (e) {}
     try { if (typeof window.v104ApplyProFormulaLinks === 'function') window.v104ApplyProFormulaLinks(); } catch (e) {}
     try { if (typeof window.v106MergeAliases === 'function') window.v106MergeAliases(); } catch (e) {}

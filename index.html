@@ -66,22 +66,92 @@
 <section id=mps class=panel><div class=hero><h2>PMP — Plano Mestre de Produção</h2><p>Base mensal editável do PCP. Informe quanto pretende produzir de cada apresentação no mês e acompanhe o que já foi transformado em bateladas.</p></div><div class=mps-tabs><button class=active data-mpsview=necessidades>Plano Mestre Mensal</button><button data-mpsview=bateladas>Programação de Bateladas</button></div><div id=mps_necessidades class="mpsview active"><div class=pmp-toolbar-main><label>Mês do PMP<input id=pmpMonth type=month></label><input id=mpsQ placeholder="Filtrar por nome do produto, apresentação ou código"><select id=mpsLinha><option value="">Todos os setores</option></select><select id=mpsNeedFilter><option value="">Todos os itens</option><option value="COM PLANO">Somente com plano</option><option value="A PROGRAMAR">Somente a programar</option></select><button id=pmpCopyPrev class=secondary>Copiar mês anterior</button></div><div class=pmp-month-kpis><div class=mini><small>Itens com plano</small><b id=mpsNeedCount>0</b></div><div class=mini><small>Unidades planejadas</small><b id=mpsMtoTotal>0</b></div><div class=mini><small>Unidades em bateladas</small><b id=mpsMtsTotal>0</b></div><div class=mini><small>Saldo a programar</small><b id=mpsBatchCount>0</b></div></div><div class=mps-help>O PMP mensal é a sua base de decisão. Digite a quantidade desejada por apresentação. As bateladas do mesmo mês são descontadas automaticamente e o sistema mostra o <b>saldo a programar</b>.</div><div class=toolbar><button id=mpsCsv>Exportar PMP mensal CSV</button></div><div class=tablewrap><table><thead><tr><th>Setor</th><th>Produto</th><th>Apresentação</th><th>Código</th><th>Estoque atual</th><th>Plano mensal (un.)</th><th>Já programado (un.)</th><th>Saldo a programar</th><th>Observação</th></tr></thead><tbody id=mpsBody></tbody></table></div></div><div id=mps_bateladas class=mpsview><div class=mps-help>Criação simplificada: escolha produto, data, tanque e quantidades. A lista é separada por setor e a batelada lançada mais recentemente fica no topo.</div><div class=toolbar><button id=newBatch class=primary>+ Nova batelada</button><input id=batchNameFilter class=batch-filter-name placeholder="Filtrar por nome do produto"><select id=batchSectorFilter><option value="">Todos os setores</option></select><select id=batchStatusFilter><option value="">Todas as situações</option><option>Rascunho</option><option>Programada</option><option>Em produção</option><option>Finalizada</option></select></div><div class=notice>Se uma batelada antiga estiver em outro arquivo/versão do PCP Visual, use <b>Restaurar Backup</b> na aba Estoque. Esta versão também tenta migrar automaticamente chaves antigas do PMP salvas no mesmo navegador.</div><div id=batchList></div></div></section>
 
 <section id=engenharia class=panel>
-<div class=hero><h2>Engenharia de Produtos</h2><p>Fórmulas em percentual, vínculos, matérias-primas, tanques, apresentações e embalagens. Use o botão Ficha em Produtos × Fórmulas para visualizar tudo o que cada produto utiliza.</p></div>
-<div class=visual-grid>
-  <div class=visual-card><small>Fórmulas cadastradas</small><b id=engFormulaCount>0</b><div class=sub>Base + variações</div></div>
-  <div class=visual-card><small>Produtos vinculados</small><b id=engProductCount>0</b><div class=sub>Inclui produtos com fórmula igual</div></div>
-  <div class=visual-card><small>Variações</small><b id=engVariationCount>0</b><div class=sub>Com composição própria derivada</div></div>
-  <div class=visual-card><small>Pendentes</small><b id=engPendingCount>0</b><div class=sub>Redux PH permanece em aberto</div></div>
+<div class=hero><h2>Engenharia de Produtos &amp; Composição de Fórmulas</h2><p>Gestão completa de fórmulas em percentual (%), composição de matérias-primas, vínculos com produtos, tanques e embalagens. Clique em qualquer fórmula para <b>editar suas matérias-primas e percentuais</b> ou use o botão <b>Ficha</b> em Produtos × Fórmulas.</p></div>
+
+<div class="cards dash-kpi-cards eng-kpi-cards">
+  <div class="card kpi-exec accent-blue" data-eng-card="ALL" onclick="filterEngByCard('ALL')" title="Clique para ver todas as fórmulas ativas">
+    <div class="kpi-exec-top"><span class="kpi-exec-label">Fórmulas Cadastradas</span><span class="kpi-exec-badge neutral" id="engFormulaBadge">Base + Variações</span></div>
+    <b id=engFormulaCount>0</b>
+    <div class="kpi-exec-bar"><span id="engFormulaBar" style="width:100%;background:#2563eb"></span></div>
+    <small class="kpi-exec-sub">Fórmulas prontas para cálculo do MRP</small>
+  </div>
+  <div class="card kpi-exec accent-green" data-eng-card="PROD_LINKED" onclick="filterEngByCard('PROD_LINKED')" title="Clique para abrir a aba Produtos × Fórmulas">
+    <div class="kpi-exec-top"><span class="kpi-exec-label">Produtos Vinculados</span><span class="kpi-exec-badge ok" id="engProductBadge">Ativos no MRP</span></div>
+    <b id=engProductCount>0</b>
+    <div class="kpi-exec-bar"><span id="engProductBar" style="width:0%;background:#16a34a"></span></div>
+    <small class="kpi-exec-sub">Produtos com fórmula vinculada</small>
+  </div>
+  <div class="card kpi-exec accent-amber" data-eng-card="VARIAÇÃO" onclick="filterEngByCard('VARIAÇÃO')" title="Clique para filtrar somente fórmulas do tipo Variação">
+    <div class="kpi-exec-top"><span class="kpi-exec-label">Variações de Fórmula</span><span class="kpi-exec-badge warn" id="engVariationBadge">Derivadas</span></div>
+    <b id=engVariationCount>0</b>
+    <div class="kpi-exec-bar"><span id="engVariationBar" style="width:0%;background:#d97706"></span></div>
+    <small class="kpi-exec-sub">Com composição própria derivada</small>
+  </div>
+  <div class="card kpi-exec accent-red" data-eng-card="PENDENTE" onclick="filterEngByCard('PENDENTE')" title="Clique para filtrar fórmulas ou vínculos pendentes">
+    <div class="kpi-exec-top"><span class="kpi-exec-label">Pendentes / Revisar</span><span class="kpi-exec-badge danger" id="engPendingBadge">Atenção</span></div>
+    <b id=engPendingCount>0</b>
+    <div class="kpi-exec-bar"><span id="engPendingBar" style="width:0%;background:#dc2626"></span></div>
+    <small class="kpi-exec-sub">Sem fórmula ou composição pendente</small>
+  </div>
 </div>
-<div class=eng-tabs><button class=active data-engview=formulas>Fórmulas</button><button data-engview=produtos>Produtos × Fórmulas</button><button data-engview=embalagens>Engenharia de Embalagens</button></div>
+
+<div class="eng-tabs eng-tabs-modern">
+  <button class=active data-engview=formulas>🧪 Fórmulas &amp; Composição (%)</button>
+  <button data-engview=produtos>🔗 Produtos × Fórmulas &amp; Batelada Ref.</button>
+  <button data-engview=embalagens>📦 Engenharia de Embalagens</button>
+</div>
+
 <div id=eng_formulas class="engview active">
-  <div class=toolbar><input id=engQ placeholder="Buscar fórmula ou matéria-prima"><select id=engType><option value="">Todos os tipos</option><option value=BASE>Fórmula base</option><option value=VARIAÇÃO>Variação</option><option value=PENDENTE>Pendente</option></select></div>
-  <div class=tablewrap><table><thead><tr><th>Fórmula</th><th>Tipo</th><th>Fórmula-base</th><th>Componentes</th><th>Soma %</th><th>Referências preenchidas</th><th>Observação</th></tr></thead><tbody id=engFormulaBody></tbody></table></div>
+  <div class="mrp-rule-banner eng-rule-banner">
+    <div class="mrp-rule-main">
+      <span class="mrp-rule-tag">EDIÇÃO DE FÓRMULAS</span>
+      <span>Clique em qualquer linha da tabela ou em <b>Editar Composição</b> para alterar matérias-primas, adicionar/remover insumos ou atualizar os percentuais (%). As alterações recalcularão o <b>MRP / Compras</b> automaticamente.</span>
+    </div>
+    <button type="button" class="primary eng-new-formula-btn" onclick="openFormula('', true)">+ Nova Fórmula</button>
+  </div>
+  <div class="toolbar filter-bar-modern eng-toolbar">
+    <input id=engQ class="search-input-modern" placeholder="🔍 Buscar fórmula, fórmula-base ou matéria-prima utilizada...">
+    <select id=engType>
+      <option value="">Todos os tipos de fórmula</option>
+      <option value=BASE>Somente Fórmula Base</option>
+      <option value=VARIAÇÃO>Somente Variação</option>
+      <option value=PENDENTE>Somente Pendente</option>
+      <option value=CUSTOM>Editadas / Personalizadas</option>
+    </select>
+    <button type="button" class="btn-outline-modern" onclick="filterEngByCard('ALL')">Limpar filtros</button>
+  </div>
+  <div class="viz-panel eng-panel">
+    <div class="viz-head">
+      <div><h3>Catálogo de Fórmulas e Composição Percentual</h3><p>Clique em qualquer fórmula para abrir o editor de matérias-primas, percentuais e simulador de batelada.</p></div>
+      <span class="viz-tag" id="engFormulaTableTag">Fórmulas</span>
+    </div>
+    <div class=tablewrap><table class="modern-stock-table eng-formula-table"><thead><tr>
+      <th>Fórmula</th>
+      <th class="col-center">Tipo</th>
+      <th>Fórmula-Base</th>
+      <th class="col-center">Matérias-Primas</th>
+      <th class="col-center">Soma (%)</th>
+      <th class="col-center">Ref. Preenchidas</th>
+      <th>Principais Insumos / Observação</th>
+      <th class="col-center">Ação</th>
+    </tr></thead><tbody id=engFormulaBody></tbody></table></div>
+  </div>
 </div>
+
 <div id=eng_produtos class=engview>
-  <div class=toolbar><input id=engProdQ placeholder="Buscar produto ou fórmula"><select id=engProdRel><option value="">Todas as relações</option><option>BASE</option><option>IGUAL</option><option>VARIAÇÃO</option><option>SEM FÓRMULA</option><option>DESCONTINUADO</option><option>DESCONSIDERADO</option><option>PENDENTE</option></select></div>
-  <div class=tablewrap><table><thead><tr><th>Linha</th><th>Produto</th><th>Relação</th><th>Fórmula utilizada</th><th>Base da variação</th><th>Bombona 5L</th><th>Caixa 5L</th><th>Batelada de Referência</th><th>Observação</th><th>Ação</th></tr></thead><tbody id=engProductBody></tbody></table></div>
+  <div class="toolbar filter-bar-modern eng-toolbar">
+    <input id=engProdQ class="search-input-modern" placeholder="🔍 Buscar produto, linha ou fórmula vinculada...">
+    <select id=engProdRel><option value="">Todas as relações</option><option>BASE</option><option>IGUAL</option><option>VARIAÇÃO</option><option>SEM FÓRMULA</option><option>DESCONTINUADO</option><option>DESCONSIDERADO</option><option>PENDENTE</option></select>
+  </div>
+  <div class="viz-panel eng-panel">
+    <div class="viz-head">
+      <div><h3>Vínculo de Produtos × Fórmulas &amp; Batelada de Referência</h3><p>Associe cada produto à sua fórmula ativa e defina a batelada de referência (kg). Use o botão <b>Ficha</b> para ver o dossiê completo.</p></div>
+      <span class="viz-tag" id="engProdTableTag">Vínculos MRP</span>
+    </div>
+    <div class=tablewrap><table class="modern-stock-table eng-prod-table"><thead><tr><th>Linha / Setor</th><th>Produto</th><th class="col-center">Relação</th><th>Fórmula Utilizada</th><th>Base da Variação</th><th class="col-center">Bombona 5L</th><th class="col-center">Caixa 5L</th><th class="col-center">Batelada Ref. (kg)</th><th>Observação</th><th class="col-center">Ações</th></tr></thead><tbody id=engProductBody></tbody></table></div>
+  </div>
 </div>
+
 <div id=eng_embalagens class=engview>
   <div class=notice><b>Regra das caixas de 5L:</b> 4 bombonas por caixa. Caixa C-TEC para produtos C-TEC, Caixa Globo Vac para a marca Globo Vac, Caixa Crop para a linha C-TEC Crop e Caixa sem emblema para produtos terceirizados.</div>
   <div class=toolbar><input id=engPackQ placeholder="Buscar produto, marca, cor ou caixa"></div>

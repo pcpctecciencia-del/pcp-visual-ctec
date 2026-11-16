@@ -466,41 +466,522 @@ function v61FormulaOptions(selected){
 }
 function v61EnsureNotice(){
   let view=$('eng_produtos'); if(!view||view.querySelector('.v61-eng-note'))return;
-  let tb=view.querySelector('.tablewrap');
-  if(tb)tb.insertAdjacentHTML('beforebegin','<div class="v61-eng-note"><b>Vínculo editável:</b> selecione a relação e a fórmula de cada produto. A alteração é salva automaticamente e passa a ser usada imediatamente pelo MRP. Produtos “(BOL)” podem utilizar a mesma fórmula do produto correspondente.</div>')
+  let tb=view.querySelector('.viz-panel')||view.querySelector('.tablewrap');
+  if(tb)tb.insertAdjacentHTML('beforebegin','<div class="mrp-rule-banner eng-rule-banner"><div class="mrp-rule-main"><span class="mrp-rule-tag">VÍNCULO EDITÁVEL</span><span>Selecione a <b>relação</b> e a <b>fórmula utilizada</b> para cada produto. As alterações são salvas automaticamente e aplicadas de imediato no <b>MRP / Compras</b>.</span></div></div>')
 }
+
+const V112_SEED_FORMULAS = structuredClone(FORMULAS || []);
+OPS.formulaOverrides = OPS.formulaOverrides || {};
+
+function applyFormulaOverrides(){
+  OPS.formulaOverrides = OPS.formulaOverrides || {};
+  const merged = structuredClone(V112_SEED_FORMULAS);
+  Object.entries(OPS.formulaOverrides).forEach(([key, ov]) => {
+    if (!ov || typeof ov !== 'object') return;
+    if (ov._deleted) {
+      const idx = merged.findIndex(f => norm(f.name) === norm(ov.name || key));
+      if (idx >= 0) merged.splice(idx, 1);
+      return;
+    }
+    const targetName = String(ov.name || key).trim();
+    if (!targetName) return;
+    const cleanComps = Array.isArray(ov.components)
+      ? ov.components.filter(c => String(c?.material || '').trim()).map(c => ({
+          material: String(c.material).trim().toUpperCase(),
+          pct: Number(c.pct) || 0
+        }))
+      : [];
+    const status = ov.status || 'BASE';
+    const pending = status === 'PENDENTE' || cleanComps.length === 0;
+    const rec = {
+      name: targetName,
+      status,
+      base: String(ov.base || '').trim(),
+      note: String(ov.note || '').trim(),
+      pending,
+      components: cleanComps,
+      customEdited: true,
+      updatedAt: ov.updatedAt || ''
+    };
+    const idx = merged.findIndex(f => norm(f.name) === norm(targetName));
+    if (idx >= 0) merged[idx] = { ...merged[idx], ...rec };
+    else merged.push(rec);
+  });
+  FORMULAS.length = 0;
+  merged.forEach(f => FORMULAS.push(f));
+}
+window.applyFormulaOverrides = applyFormulaOverrides;
+applyFormulaOverrides();
+
+function v112IsSeedFormula(name){
+  return V112_SEED_FORMULAS.some(f => norm(f.name) === norm(name));
+}
+function v112HasOverride(name){
+  OPS.formulaOverrides = OPS.formulaOverrides || {};
+  return Boolean(OPS.formulaOverrides[norm(name)] || OPS.formulaOverrides[name]);
+}
+function v112AllMaterialOptions(){
+  const set = new Set([
+    ...Object.keys(typeof MATERIAL_STOCK_SEED !== 'undefined' ? MATERIAL_STOCK_SEED : {}),
+    ...Object.keys(MP?.stock || {}),
+    ...Object.keys(typeof MATERIAL_CIGAM_BY_NAME !== 'undefined' ? MATERIAL_CIGAM_BY_NAME : {}),
+    ...(FORMULAS || []).flatMap(f => (f.components || []).map(c => c.material))
+  ].filter(Boolean));
+  return [...set].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+function v112EnsureMpDatalist(){
+  let dl = document.getElementById('v112MpCatalogList');
+  if (!dl) {
+    dl = document.createElement('datalist');
+    dl.id = 'v112MpCatalogList';
+    document.body.appendChild(dl);
+  }
+  dl.innerHTML = v112AllMaterialOptions().map(m => `<option value="${escHtml(m)}"></option>`).join('');
+  let fl = document.getElementById('v112FormulaBaseList');
+  if (!fl) {
+    fl = document.createElement('datalist');
+    fl.id = 'v112FormulaBaseList';
+    document.body.appendChild(fl);
+  }
+  fl.innerHTML = (FORMULAS || []).map(f => `<option value="${escHtml(f.name)}"></option>`).join('');
+}
+
+window.filterEngByCard = function(mode){
+  const tabFormulas = document.querySelector('.eng-tabs button[data-engview="formulas"]');
+  const tabProdutos = document.querySelector('.eng-tabs button[data-engview="produtos"]');
+  const activateTab = btn => {
+    if (!btn) return;
+    document.querySelectorAll('[data-engview]').forEach(x => x.classList.toggle('active', x === btn));
+    document.querySelectorAll('.engview').forEach(v => v.classList.toggle('active', v.id === 'eng_' + btn.dataset.engview));
+  };
+  if (mode === 'PROD_LINKED') {
+    activateTab(tabProdutos);
+    if ($('engProdRel')) $('engProdRel').value = '';
+    if ($('engProdQ')) $('engProdQ').value = '';
+  } else {
+    activateTab(tabFormulas);
+    if ($('engQ')) $('engQ').value = '';
+    if ($('engType')) {
+      if (mode === 'ALL') $('engType').value = '';
+      else $('engType').value = ($('engType').value === mode ? '' : mode);
+    }
+  }
+  renderEngineering();
+};
+
+window.openFormula = openFormula = function(name, isNew = false){
+  applyFormulaOverrides();
+  v112EnsureMpDatalist();
+  if (!$('formulaDlg')) return;
+
+  let f = !isNew && name ? formulaGet(name) : null;
+  if (!isNew && !f) return;
+  if (isNew) {
+    f = { name: '', status: 'BASE', base: '', note: '', pending: false, components: [{ material: '', pct: 0 }] };
+  }
+
+  let draftComps = (f.components && f.components.length)
+    ? f.components.map(c => ({ material: c.material || '', pct: Number(c.pct) || 0 }))
+    : [{ material: '', pct: 0 }];
+
+  const products = !isNew
+    ? v61AllProducts().map(p => ({ product: p, ...(v61Current(p) || {}) })).filter(p => p.formula === f.name && p.active !== false)
+    : [];
+  const hasOv = !isNew && v112HasOverride(f.name);
+  const isSeed = !isNew && v112IsSeedFormula(f.name);
+
+  $('formulaTitle').innerHTML = isNew
+    ? `<span>Nova Fórmula — Cadastro de Composição</span>`
+    : `<div class="mp-dlg-title-wrap"><span>Fórmula: ${escHtml(f.name)}</span>${engBadge(f.status)}${hasOv ? '<span class="eng-custom-pill">EDITADA</span>' : ''}</div>`;
+
+  const prodRefsHtml = !isNew && products.length ? `
+    <div class="detail-card eng-dlg-section">
+      <div class="item-sec-head">
+        <div>
+          <h4>Batelada de Referência por Produto Vinculado (${products.length})</h4>
+          <p class="muted" style="margin:2px 0 0;font-size:12px">Define o peso padrão (kg) de batelada para cada produto que utiliza esta fórmula.</p>
+        </div>
+        <span class="viz-tag">Produtos × Fórmula</span>
+      </div>
+      <div class="tablewrap" style="margin-top:10px">
+        <table class="modern-stock-table">
+          <thead><tr><th>Produto</th><th class="col-center">Relação</th><th class="col-center">Batelada de Referência (kg)</th></tr></thead>
+          <tbody>${products.map(p => `<tr><td><b>${escHtml(p.product)}</b></td><td class="col-center">${engBadge(p.relation)}</td><td class="col-center"><input class="batch-ref-dialog batch-ref-inline" data-product="${encodeURIComponent(p.product)}" type="number" min="0" step="any" value="${escHtml(BATCH_REFS[p.product] ?? '')}" placeholder="Ex.: 2000"></td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>` : '';
+
+  $('formulaDetail').innerHTML = `
+    <div class="item-kpi-grid eng-dlg-kpis">
+      <div class="item-kpi-card accent-blue">
+        <small>Matérias-Primas na Fórmula</small>
+        <b id="fDlgCompCount">${draftComps.filter(c => String(c.material || '').trim()).length}</b>
+        <span class="item-kpi-sub">Insumos cadastrados na composição</span>
+      </div>
+      <div class="item-kpi-card accent-green" id="fDlgSumCard">
+        <small>Soma Percentual Total</small>
+        <b id="fDlgSumVal">0,00%</b>
+        <span class="item-kpi-sub" id="fDlgSumDiff">Meta ideal: 100,00%</span>
+      </div>
+      <div class="item-kpi-card accent-slate">
+        <small>Produtos Vinculados</small>
+        <b>${products.length} produto(s)</b>
+        <span class="item-kpi-sub">${products.length ? products.slice(0, 2).map(p => escHtml(p.product)).join(', ') + (products.length > 2 ? '...' : '') : 'Vinculável na aba Produtos × Fórmulas'}</span>
+      </div>
+      <div class="item-kpi-card accent-amber">
+        <small>Simulador de Batelada</small>
+        <div class="f-sim-inline">
+          <input id="formulaCalcKg" type="number" min="0" step="any" value="2000" placeholder="Kg">
+          <span>kg</span>
+        </div>
+        <span class="item-kpi-sub">Altere os kg para simular o consumo</span>
+      </div>
+    </div>
+
+    <div class="detail-card eng-dlg-section">
+      <div class="item-sec-head">
+        <div>
+          <h4>Dados Gerais da Fórmula</h4>
+          <p class="muted" style="margin:2px 0 0;font-size:12px">Identificação, classificação e observação técnica da fórmula.</p>
+        </div>
+        <span class="viz-tag">${hasOv ? 'Personalizada (Nuvem)' : 'Cadastro Engenharia'}</span>
+      </div>
+      <div class="f-edit-meta-grid">
+        <label>Nome da Fórmula
+          <input id="fEditName" value="${escHtml(f.name || '')}" ${!isNew ? 'readonly class="readonly-input"' : 'placeholder="Ex.: NOVA FORMULA C-TEC"'}>
+        </label>
+        <label>Tipo / Status
+          <select id="fEditStatus">
+            <option value="BASE" ${f.status === 'BASE' ? 'selected' : ''}>BASE — Fórmula Principal</option>
+            <option value="VARIAÇÃO" ${f.status === 'VARIAÇÃO' ? 'selected' : ''}>VARIAÇÃO — Derivada de outra</option>
+            <option value="PENDENTE" ${f.status === 'PENDENTE' ? 'selected' : ''}>PENDENTE — Em desenvolvimento</option>
+          </select>
+        </label>
+        <label>Fórmula-Base (se Variação)
+          <input id="fEditBase" list="v112FormulaBaseList" value="${escHtml(f.base || '')}" placeholder="Opcional (ex.: TEC CLOR FOAM)">
+        </label>
+        <label class="f-meta-wide">Observação Técnica da Fórmula
+          <input id="fEditNote" value="${escHtml(f.note || '')}" placeholder="Ex.: Água e Lauril diferentes; ajuste de pH conforme análise...">
+        </label>
+      </div>
+    </div>
+
+    <div class="detail-card eng-dlg-section">
+      <div class="item-sec-head">
+        <div>
+          <h4>Composição de Matérias-Primas (%)</h4>
+          <p class="muted" style="margin:2px 0 0;font-size:12px">Adicione, substitua ou remova matérias-primas e ajuste os percentuais. O saldo atual do CIGAM e o cálculo em kg aparecem automaticamente.</p>
+        </div>
+        <div class="f-comp-top-actions">
+          <button type="button" class="smallbtn secondary" id="btnAutoBalance100" title="Ajusta automaticamente o percentual da 1ª matéria-prima para fechar exatamente 100%">⚖️ Fechar 100% no 1º item</button>
+          <button type="button" class="smallbtn primary" id="btnAddCompRow">+ Adicionar Matéria-Prima</button>
+        </div>
+      </div>
+
+      <div class="tablewrap" style="margin-top:10px">
+        <table class="modern-stock-table f-comp-edit-table">
+          <thead>
+            <tr>
+              <th class="col-center" style="width:42px">#</th>
+              <th>Matéria-Prima Padronizada (CIGAM / Engenharia)</th>
+              <th class="col-center" style="width:110px">Cód. CIGAM</th>
+              <th class="col-right" style="width:130px">Estoque Atual</th>
+              <th class="col-right" style="width:155px">Percentual (%)</th>
+              <th class="col-right" style="width:140px">Kg p/ Batelada</th>
+              <th class="col-center" style="width:68px">Remover</th>
+            </tr>
+          </thead>
+          <tbody id="fEditCompBody"></tbody>
+          <tfoot>
+            <tr class="f-comp-foot-row">
+              <td colspan="4" class="col-right"><b>SOMA TOTAL DA FÓRMULA:</b></td>
+              <td class="col-right"><b id="fFootSumPct">0,00%</b></td>
+              <td class="col-right"><b id="fFootSumKg">0,00 kg</b></td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="f-save-bar">
+        <div class="f-save-left">
+          <button type="button" class="primary f-save-btn" id="btnSaveFormula">💾 Salvar Composição da Fórmula</button>
+          ${hasOv && isSeed ? `<button type="button" class="secondary" id="btnResetFormula">↺ Restaurar Fórmula Original</button>` : ''}
+          ${hasOv && !isSeed ? `<button type="button" class="secondary danger-btn" id="btnDeleteFormula">🗑️ Excluir Fórmula Criada</button>` : ''}
+          <span id="fSaveMsg" class="f-save-msg"></span>
+        </div>
+        <span class="muted" style="font-size:11.5px">Sincroniza automaticamente com MRP, Matérias-Primas e Nuvem</span>
+      </div>
+    </div>
+
+    ${prodRefsHtml}
+  `;
+
+  function updateTotalsAndSim(){
+    const simKg = N($('formulaCalcKg')?.value) || 0;
+    let sumPct = 0;
+    const rows = [...document.querySelectorAll('#fEditCompBody tr')];
+    rows.forEach((tr, idx) => {
+      const matInp = tr.querySelector('.f-comp-mat');
+      const pctInp = tr.querySelector('.f-comp-pct');
+      const codeCell = tr.querySelector('.f-comp-code');
+      const stockCell = tr.querySelector('.f-comp-stock');
+      const kgCell = tr.querySelector('.f-comp-kg');
+
+      const matName = String(matInp?.value || '').trim().toUpperCase();
+      const rawPct = String(pctInp?.value || '').replace(',', '.');
+      const pct = Number.isFinite(Number(rawPct)) ? Number(rawPct) : 0;
+      sumPct += pct;
+
+      draftComps[idx] = { material: matName, pct };
+
+      const code = (MP.codes || {})[matName] || (typeof MATERIAL_CIGAM_BY_NAME !== 'undefined' ? MATERIAL_CIGAM_BY_NAME[matName] : '') || '—';
+      const st = typeof mpStock === 'function' ? mpStock(matName) : null;
+      if (codeCell) codeCell.innerHTML = `<span class="cigam-code">${escHtml(code)}</span>`;
+      if (stockCell) stockCell.innerHTML = st !== null ? `<span class="ref-val">${stockFmt(st)} kg</span>` : `<span class="text-muted">—</span>`;
+      if (kgCell) kgCell.textContent = simKg > 0 ? (simKg * pct / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' kg' : '—';
+    });
+
+    const validCount = draftComps.filter(c => String(c.material || '').trim()).length;
+    if ($('fDlgCompCount')) $('fDlgCompCount').textContent = validCount;
+
+    const fmtSum = sumPct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 5 }) + '%';
+    if ($('fDlgSumVal')) $('fDlgSumVal').textContent = fmtSum;
+    if ($('fFootSumPct')) $('fFootSumPct').textContent = fmtSum;
+    if ($('fFootSumKg')) $('fFootSumKg').textContent = simKg > 0 ? (simKg * sumPct / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' kg' : '—';
+
+    const diff = 100 - sumPct;
+    const sumCard = $('fDlgSumCard');
+    const diffEl = $('fDlgSumDiff');
+    if (sumCard && diffEl) {
+      sumCard.classList.remove('accent-green', 'accent-amber', 'accent-red');
+      if (Math.abs(diff) <= 0.001) {
+        sumCard.classList.add('accent-green');
+        diffEl.textContent = '✓ Fechamento exato em 100%';
+      } else if (Math.abs(diff) <= 0.05) {
+        sumCard.classList.add('accent-amber');
+        diffEl.textContent = `Arredondamento (${diff > 0 ? 'faltam ' : 'excesso '}${Math.abs(diff).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%)`;
+      } else {
+        sumCard.classList.add('accent-red');
+        diffEl.textContent = diff > 0
+          ? `Faltam ${diff.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% para 100%`
+          : `Passou ${Math.abs(diff).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% de 100%`;
+      }
+    }
+  }
+
+  function renderCompRows(){
+    const tbody = $('fEditCompBody');
+    if (!tbody) return;
+    tbody.innerHTML = draftComps.map((c, idx) => `
+      <tr>
+        <td class="col-center"><span class="ap-pill">${idx + 1}</span></td>
+        <td><input class="f-comp-mat" list="v112MpCatalogList" value="${escHtml(c.material || '')}" placeholder="Digite ou selecione a matéria-prima..."></td>
+        <td class="col-center f-comp-code"><span class="cigam-code">—</span></td>
+        <td class="col-right f-comp-stock">—</td>
+        <td class="col-right"><input class="f-comp-pct" type="number" step="any" min="0" max="100" value="${c.pct !== undefined && c.pct !== null ? c.pct : 0}"></td>
+        <td class="col-right f-comp-kg ref-val">—</td>
+        <td class="col-center"><button type="button" class="smallbtn secondary f-del-row-btn" data-idx="${idx}" title="Remover esta matéria-prima">🗑️</button></td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('.f-comp-mat, .f-comp-pct').forEach(inp => {
+      inp.oninput = updateTotalsAndSim;
+      inp.onchange = updateTotalsAndSim;
+    });
+    tbody.querySelectorAll('.f-del-row-btn').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.idx);
+        draftComps.splice(i, 1);
+        if (!draftComps.length) draftComps.push({ material: '', pct: 0 });
+        renderCompRows();
+      };
+    });
+    updateTotalsAndSim();
+  }
+
+  renderCompRows();
+
+  if ($('formulaCalcKg')) $('formulaCalcKg').oninput = updateTotalsAndSim;
+
+  if ($('btnAddCompRow')) {
+    $('btnAddCompRow').onclick = () => {
+      draftComps.push({ material: '', pct: 0 });
+      renderCompRows();
+      const inputs = document.querySelectorAll('#fEditCompBody .f-comp-mat');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    };
+  }
+
+  if ($('btnAutoBalance100')) {
+    $('btnAutoBalance100').onclick = () => {
+      if (!draftComps.length) return;
+      const others = draftComps.slice(1).reduce((a, c) => a + (Number(c.pct) || 0), 0);
+      const rest = Math.max(0, Number((100 - others).toFixed(5)));
+      draftComps[0].pct = rest;
+      renderCompRows();
+    };
+  }
+
+  if ($('btnSaveFormula')) {
+    $('btnSaveFormula').onclick = () => {
+      const targetName = String($('fEditName')?.value || '').trim().toUpperCase();
+      if (!targetName) {
+        alert('Informe o nome da fórmula.');
+        $('fEditName')?.focus();
+        return;
+      }
+      const status = $('fEditStatus')?.value || 'BASE';
+      const base = String($('fEditBase')?.value || '').trim().toUpperCase();
+      const note = String($('fEditNote')?.value || '').trim();
+      const cleanComps = draftComps
+        .filter(c => String(c.material || '').trim())
+        .map(c => ({
+          material: String(c.material).trim().toUpperCase(),
+          pct: Number(c.pct) || 0
+        }));
+
+      if (status !== 'PENDENTE' && !cleanComps.length) {
+        if (!confirm('Nenhuma matéria-prima foi informada. Deseja salvar esta fórmula como PENDENTE?')) return;
+      }
+
+      const now = new Date().toLocaleString('pt-BR');
+      OPS.formulaOverrides = OPS.formulaOverrides || {};
+      OPS.formulaOverrides[norm(targetName)] = {
+        name: targetName,
+        status: cleanComps.length ? status : 'PENDENTE',
+        base,
+        note,
+        pending: status === 'PENDENTE' || cleanComps.length === 0,
+        components: cleanComps,
+        updatedAt: now
+      };
+
+      applyFormulaOverrides();
+      save();
+      try { renderEngineering(); } catch (e) { console.error(e); }
+      try { renderMaterials(); } catch (e) { console.error(e); }
+      try { renderMRP(); } catch (e) { console.error(e); }
+
+      const msg = $('fSaveMsg');
+      if (msg) {
+        msg.textContent = `✓ Fórmula "${targetName}" salva e sincronizada (${now})!`;
+        setTimeout(() => { if (msg) msg.textContent = ''; }, 3500);
+      }
+      if (isNew) {
+        openFormula(targetName, false);
+      }
+    };
+  }
+
+  if ($('btnResetFormula')) {
+    $('btnResetFormula').onclick = () => {
+      if (!confirm(`Restaurar a composição original de fábrica da fórmula "${f.name}"?`)) return;
+      delete OPS.formulaOverrides[norm(f.name)];
+      delete OPS.formulaOverrides[f.name];
+      applyFormulaOverrides();
+      save();
+      renderEngineering();
+      renderMaterials();
+      renderMRP();
+      openFormula(f.name, false);
+    };
+  }
+
+  if ($('btnDeleteFormula')) {
+    $('btnDeleteFormula').onclick = () => {
+      if (!confirm(`Excluir a fórmula personalizada "${f.name}"?`)) return;
+      delete OPS.formulaOverrides[norm(f.name)];
+      delete OPS.formulaOverrides[f.name];
+      applyFormulaOverrides();
+      save();
+      renderEngineering();
+      renderMaterials();
+      renderMRP();
+      $('formulaDlg').close();
+    };
+  }
+
+  bindBatchInputs();
+  if (!$('formulaDlg').open) $('formulaDlg').showModal();
+};
 
 renderEngineering=function(){
   try{
+    applyFormulaOverrides();
     if(!$('engFormulaBody'))return;
     v61EnsureNotice();
 
     // Fórmulas
-    let q=($('engQ')?.value||'').trim().toUpperCase(),typ=$('engType')?.value||'',fs=(FORMULAS||[]).filter(f=>(!typ||f.status===typ)&&(!q||`${f.name} ${f.base||''} ${(f.components||[]).map(c=>c.material).join(' ')}`.toUpperCase().includes(q)));
-    $('engFormulaBody').innerHTML=fs.length?fs.map(f=>{let sum=formulaSum(f),linked=v61AllProducts().filter(p=>productFormulaLink(p)?.formula===f.name),filled=linked.filter(p=>BATCH_REFS[p]!==undefined&&BATCH_REFS[p]!=='').length;return `<tr data-formula="${encodeURIComponent(f.name)}"><td><b>${escHtml(f.name)}</b></td><td>${engBadge(f.status)}</td><td>${escHtml(f.base||'—')}</td><td>${f.pending?'—':(f.components||[]).length}</td><td><span class="formula-sum ${sumClass(sum)}">${f.pending?'—':sum.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:5})+'%'}</span></td><td>${linked.length?`${filled}/${linked.length}`:'—'}</td><td>${escHtml(f.note||'')}</td></tr>`}).join(''):'<tr><td colspan=7 class=muted>Nenhuma fórmula encontrada.</td></tr>';
-    $('engFormulaBody').querySelectorAll('tr[data-formula]').forEach(tr=>tr.onclick=()=>openFormula(decodeURIComponent(tr.dataset.formula)));
+    let q=($('engQ')?.value||'').trim().toUpperCase(),typ=$('engType')?.value||'';
+    let fs=(FORMULAS||[]).filter(f=>{
+      if(typ==='CUSTOM' && !v112HasOverride(f.name))return false;
+      if(typ && typ!=='CUSTOM' && f.status!==typ)return false;
+      if(q && !`${f.name} ${f.base||''} ${f.note||''} ${(f.components||[]).map(c=>c.material).join(' ')}`.toUpperCase().includes(q))return false;
+      return true;
+    });
+
+    const fTag=document.getElementById('engFormulaTableTag');
+    if(fTag)fTag.textContent=`${fs.length} de ${(FORMULAS||[]).length} fórmula(s)`;
+
+    $('engFormulaBody').innerHTML=fs.length?fs.map(f=>{
+      let sum=formulaSum(f);
+      let linked=v61AllProducts().filter(p=>productFormulaLink(p)?.formula===f.name);
+      let filled=linked.filter(p=>BATCH_REFS[p]!==undefined&&BATCH_REFS[p]!=='').length;
+      let comps=f.components||[];
+      let hasOv=v112HasOverride(f.name);
+      let rowCls=f.pending?'row-status-critical':f.status==='VARIAÇÃO'?'row-status-reference':'row-status-normal';
+      let topComps=comps.filter(c=>Number(c.pct)>0).sort((a,b)=>b.pct-a.pct).slice(0,3);
+      let previewHtml=topComps.length
+        ? `<div class="mat-chips-wrap">${topComps.map(c=>`<span class="material-chip">${escHtml(c.material)} (${Number(c.pct).toLocaleString('pt-BR',{maximumFractionDigits:2})}%)</span>`).join('')}${comps.length>3?`<span class="mat-more-chip">+${comps.length-3}</span>`:''}</div>`
+        : '';
+      return `<tr class="product-row-modern ${rowCls}" data-formula="${encodeURIComponent(f.name)}" title="Clique para abrir e editar a composição da fórmula ${escHtml(f.name)}">
+        <td>
+          <div class="prod-cell-main">${escHtml(f.name)} ${hasOv?'<span class="eng-custom-pill">EDITADA</span>':''}</div>
+          <div class="prod-cell-sub">${linked.length?`Vinculada a ${linked.length} produto(s)`:'Sem produto vinculado'}</div>
+        </td>
+        <td class="col-center">${engBadge(f.status)}</td>
+        <td>${f.base?`<span class="cigam-code">${escHtml(f.base)}</span>`:'<span class="text-muted">—</span>'}</td>
+        <td class="col-center">${f.pending?'<span class="text-muted">—</span>':`<span class="ap-pill">${comps.length} MP(s)</span>`}</td>
+        <td class="col-center"><span class="formula-sum ${sumClass(sum)}">${f.pending?'—':sum.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:5})+'%'}</span></td>
+        <td class="col-center">${linked.length?`<span class="ap-pill">${filled}/${linked.length}</span>`:'<span class="text-muted">—</span>'}</td>
+        <td>${previewHtml}${f.note?`<div class="prod-cell-sub" style="margin-top:3px"><b>Obs.:</b> ${escHtml(f.note)}</div>`:''}</td>
+        <td class="col-center"><button type="button" class="smallbtn primary eng-edit-f-btn" data-edit-formula="${encodeURIComponent(f.name)}">✏️ Editar</button></td>
+      </tr>`;
+    }).join(''):'<tr><td colspan=8 class="empty-table-msg">Nenhuma fórmula encontrada para os filtros selecionados.</td></tr>';
+
+    $('engFormulaBody').querySelectorAll('tr[data-formula]').forEach(tr=>{
+      tr.onclick=()=>openFormula(decodeURIComponent(tr.dataset.formula),false);
+    });
+    $('engFormulaBody').querySelectorAll('[data-edit-formula]').forEach(btn=>{
+      btn.onclick=e=>{e.stopPropagation();openFormula(decodeURIComponent(btn.dataset.editFormula),false);};
+    });
 
     // Produtos × fórmulas editável
     let pq=($('engProdQ')?.value||'').trim().toUpperCase(),rel=$('engProdRel')?.value||'';
     let products=v61AllProducts().map(product=>({product,link:v61Current(product)})).filter(r=>(!rel||r.link.relation===rel)&&(!pq||`${r.product} ${r.link.formula||''} ${r.link.line||v61Line(r.product)}`.toUpperCase().includes(pq)));
 
+    const pTag=document.getElementById('engProdTableTag');
+    if(pTag)pTag.textContent=`${products.length} produto(s) exibido(s)`;
+
     $('engProductBody').innerHTML=products.length?products.map(({product,link})=>{
       let f=formulaGet(link.formula),base=f?.base||'',br=BATCH_REFS[product]??'',pack5='—',box5='—';
       try{let z=packagingSpec(product,'5'),bx=boxSpec(product);pack5=z?`${z.color} • Mod. ${z.model}`:'—';box5=bx?`${bx.type} • ${bx.units} un.`:'—'}catch(e){}
       let bol=/\(BOL\)/i.test(product),valid=!!link.formula&&!!formulaGet(link.formula)&&!formulaGet(link.formula)?.pending;
-      return `<tr class="${valid?'v61-linked':'v61-unlinked'}">
-        <td>${escHtml(v61Line(product)||link.line||'')}</td>
-        <td><b>${escHtml(product)}</b>${bol?'<span class=v61-bol-tag>BOLÍVIA</span>':''}</td>
-        <td><select class=v61-rel-select data-product="${encodeURIComponent(product)}">${v61RelationOptions(link.relation||'SEM FÓRMULA')}</select></td>
-        <td><select class=v61-formula-select data-product="${encodeURIComponent(product)}">${v61FormulaOptions(link.formula||'')}</select>${valid?'<div class=v61-save-status>Vínculo válido para MRP</div>':''}</td>
-        <td>${escHtml(base||'—')}</td>
-        <td>${escHtml(pack5)}</td>
-        <td>${escHtml(box5)}</td>
-        <td>${link.active===false?'—':`<input class=batch-ref-inline data-product="${encodeURIComponent(product)}" type=number min=0 step=any value="${escHtml(br)}" placeholder="kg">`}</td>
+      let lineName=v61Line(product)||link.line||'—';
+      return `<tr class="product-row-modern ${valid?'v61-linked row-status-normal':'v61-unlinked row-status-attention'}">
+        <td><span class="cigam-code">${escHtml(lineName)}</span></td>
+        <td><div class="prod-cell-main">${escHtml(product)}${bol?' <span class=v61-bol-tag>BOLÍVIA</span>':''}</div></td>
+        <td class="col-center"><select class=v61-rel-select data-product="${encodeURIComponent(product)}">${v61RelationOptions(link.relation||'SEM FÓRMULA')}</select></td>
+        <td><select class=v61-formula-select data-product="${encodeURIComponent(product)}">${v61FormulaOptions(link.formula||'')}</select>${valid?'<div class=v61-save-status>✓ Vínculo ativo no MRP</div>':''}</td>
+        <td>${base?`<span class="cigam-code">${escHtml(base)}</span>`:'<span class="text-muted">—</span>'}</td>
+        <td class="col-center"><span class="ap-pill">${escHtml(pack5)}</span></td>
+        <td class="col-center"><span class="ap-pill">${escHtml(box5)}</span></td>
+        <td class="col-center">${link.active===false?'—':`<input class=batch-ref-inline data-product="${encodeURIComponent(product)}" type=number min=0 step=any value="${escHtml(br)}" placeholder="kg">`}</td>
         <td><input class=v61-note-input data-product="${encodeURIComponent(product)}" value="${escHtml(link.note||'')}" placeholder="Observação"></td>
-        <td><button class="smallbtn secondary v61-reset" onclick="v61ResetLink('${encodeURIComponent(product)}')">Restaurar</button></td>
+        <td class="col-center"><div class="eng-row-actions"><button class="smallbtn secondary v61-reset" onclick="v61ResetLink('${encodeURIComponent(product)}')">Restaurar</button></div></td>
       </tr>`
-    }).join(''):'<tr><td colspan=10 class=muted>Nenhum produto encontrado.</td></tr>';
+    }).join(''):'<tr><td colspan=10 class="empty-table-msg">Nenhum produto encontrado.</td></tr>';
 
     $('engProductBody').querySelectorAll('.v61-formula-select').forEach(sel=>{
       sel.onchange=e=>{e.stopPropagation();let product=decodeURIComponent(sel.dataset.product),cur=v61Current(product),formula=sel.value,relation=cur.relation||'IGUAL';if(!formula)relation='SEM FÓRMULA';else if(relation==='SEM FÓRMULA')relation='IGUAL';v61SaveLink(product,{formula,relation})}
@@ -522,10 +1003,29 @@ renderEngineering=function(){
     }
 
     let all=v61AllProducts(), linked=all.filter(p=>{let l=productFormulaLink(p);return l&&l.formula&&formulaGet(l.formula)});
-    $('engFormulaCount').textContent=(FORMULAS||[]).filter(f=>!f.pending).length;
+    let activeFormulas=(FORMULAS||[]).filter(f=>!f.pending).length;
+    let varFormulas=(FORMULAS||[]).filter(f=>f.status==='VARIAÇÃO').length;
+    let pendCount=all.filter(p=>{let l=productFormulaLink(p);return !l||!l.formula||!formulaGet(l.formula)||formulaGet(l.formula)?.pending}).length;
+    let customCount=Object.keys(OPS.formulaOverrides||{}).length;
+
+    $('engFormulaCount').textContent=activeFormulas;
     $('engProductCount').textContent=linked.length;
-    $('engVariationCount').textContent=(FORMULAS||[]).filter(f=>f.status==='VARIAÇÃO').length;
-    $('engPendingCount').textContent=all.filter(p=>{let l=productFormulaLink(p);return !l||!l.formula||!formulaGet(l.formula)||formulaGet(l.formula)?.pending}).length
+    $('engVariationCount').textContent=varFormulas;
+    $('engPendingCount').textContent=pendCount;
+
+    const fb=document.getElementById('engFormulaBadge');
+    if(fb)fb.textContent=customCount?`${customCount} editada(s)`:'Base + Variações';
+    const pb=document.getElementById('engProductBadge');
+    if(pb)pb.textContent=`${Math.round(linked.length/Math.max(1,all.length)*100)}% do catálogo`;
+    const vb=document.getElementById('engVariationBadge');
+    if(vb)vb.textContent=`${Math.round(varFormulas/Math.max(1,(FORMULAS||[]).length)*100)}% das fórmulas`;
+    const peb=document.getElementById('engPendingBadge');
+    if(peb)peb.textContent=pendCount?`${pendCount} pendente(s)`:'100% vinculado';
+
+    const setBar=(id,pct)=>{const el=document.getElementById(id);if(el)el.style.width=Math.min(100,Math.max(0,pct))+'%';};
+    setBar('engProductBar',Math.round(linked.length/Math.max(1,all.length)*100));
+    setBar('engVariationBar',Math.round(varFormulas/Math.max(1,(FORMULAS||[]).length)*100));
+    setBar('engPendingBar',pendCount?Math.max(10,Math.round(pendCount/Math.max(1,all.length)*100)):0);
   }catch(err){
     console.error('Engenharia V61:',err);
     if($('engProductBody'))$('engProductBody').innerHTML='<tr><td colspan=10><div class=safe-error>Erro ao carregar vínculos editáveis. Os demais módulos continuam funcionando.</div></td></tr>'

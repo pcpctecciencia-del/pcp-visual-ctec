@@ -412,6 +412,59 @@ function v106MergeAliases(){
     }
   }catch(e){console.error('V111 Dorum Peracid Oxi merge',e)}
 
+  // V113: Cadastro completo de PEROLA ULTRA (20438/20439/20440) e PEROLA GREEN (20441/20442/20443)
+  try{
+    const PEROLA_SKUS=[
+      {produto:'PEROLA ULTRA',ap:'1',item:'PEROLA ULTRA 1L',cod:'20438',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA ULTRA',ap:'5',item:'PEROLA ULTRA 5L',cod:'20439',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA ULTRA',ap:'20',item:'PEROLA ULTRA 20L',cod:'20440',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'1',item:'PEROLA GREEN 1L',cod:'20441',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'5',item:'PEROLA GREEN 5L',cod:'20442',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'20',item:'PEROLA GREEN 20L',cod:'20443',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800}
+    ];
+    PEROLA_SKUS.forEach(s=>{
+      let row=(D||[]).find(z=>v106Code(z.cod)===v106Code(s.cod)||(norm(z.produto)===norm(s.produto)&&Number(apInfo(z.ap||z.item||'').liters)===Number(s.ap)&&apInfo(z.ap||z.item||'').kind==='L'));
+      if(!row){
+        row={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:s.produto,ap:s.ap,item:s.item,cod:s.cod,ref:0,att:0,est:'',atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
+        D.push(row);
+      }else{
+        row.linha=row.linha&&norm(row.linha)!=='AMOSTRAS'?row.linha:'MAPA AGRÍCOLA ADJUVANTES';
+        row.produto=s.produto;
+        row.ap=s.ap;
+        row.item=s.item;
+        row.cod=s.cod;
+        row.tipo='Terceirizado';
+        row.terceiroPedido=true;
+        row.marca='Terceirizada';
+        row.fabricacao='Interna';
+        if(!OPS.perolaCadastroV113){
+          row.pedidoAtivo=true;
+          row.semPedido=false;
+        }
+      }
+      if(Array.isArray(R)&&R.length){
+        const rIdx=R.findIndex(r=>v106Code(r.cod)===v106Code(s.cod)||norm(r.nome||'')===norm(s.item));
+        if(rIdx>=0){
+          const rev=R[rIdx];
+          if(rev.est!==undefined&&rev.est!==null&&rev.est!==''){row.est=rev.est;row.atual=now;row.pedidoAtivo=true;row.semPedido=false;}
+          R.splice(rIdx,1);
+        }
+      }
+      if(typeof BATCH_REFS!=='undefined' && (BATCH_REFS[s.produto]===undefined||BATCH_REFS[s.produto]==='')){
+        BATCH_REFS[s.produto]=s.refKg;
+      }
+      if(OPS){
+        OPS.formulaLinks=OPS.formulaLinks||{};
+        const fk=norm(s.produto);
+        if(!OPS.formulaLinks[fk]){
+          OPS.formulaLinks[fk]={product:s.produto,formula:s.formula,relation:'VARIAÇÃO',note:`Terceirizado — variação baseada em ${s.base}.`,active:true,line:'MAPA AGRÍCOLA ADJUVANTES',updatedAt:Date.now()};
+        }
+      }
+    });
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.perolaCadastroV113=true;
+  }catch(e){console.error('V113 Perola Ultra/Green init',e)}
+
   try{save()}catch(e){console.error('V106 save',e)}
 }
 
@@ -436,6 +489,25 @@ find=function(c,n){
       D.push(x);
     }
     x.produto='Dorum Peracid Oxi';x.ap='50';x.item='Dorum Peracid Oxi 50L';x.cod='001096';x.tipo='Terceirizado';x.terceiroPedido=true;x.nomeRelatorio='DORUM PERACID OXI 50KG';
+    return x;
+  }
+  const perolaMap={'20438':['PEROLA ULTRA','1'],'20439':['PEROLA ULTRA','5'],'20440':['PEROLA ULTRA','20'],'20441':['PEROLA GREEN','1'],'20442':['PEROLA GREEN','5'],'20443':['PEROLA GREEN','20']};
+  let pMatch=perolaMap[v106Code(c)];
+  if(!pMatch){
+    const sNorm=norm(n||'');
+    const sz=(sNorm.match(/\b(1|5|20)\s*L\b/)||[])[1];
+    if(sz&&sNorm.includes('PEROLA ULTRA'))pMatch=['PEROLA ULTRA',sz];
+    else if(sz&&sNorm.includes('PEROLA GREEN'))pMatch=['PEROLA GREEN',sz];
+  }
+  if(pMatch){
+    const [pName,pAp]=pMatch;
+    const pCod=Object.keys(perolaMap).find(k=>perolaMap[k][0]===pName&&perolaMap[k][1]===pAp)||c;
+    let x=(D||[]).find(z=>v106Code(z.cod)===pCod||(norm(z.produto)===pName&&Number(apInfo(z.ap||z.item||'').liters)===Number(pAp)&&apInfo(z.ap||z.item||'').kind==='L'));
+    if(!x){
+      x={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:pName,ap:pAp,item:`${pName} ${pAp}L`,cod:pCod,ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna'};
+      D.push(x);
+    }
+    x.linha='MAPA AGRÍCOLA ADJUVANTES';x.produto=pName;x.ap=pAp;x.item=`${pName} ${pAp}L`;x.cod=pCod;x.tipo='Terceirizado';x.terceiroPedido=true;
     return x;
   }
   if(rule){

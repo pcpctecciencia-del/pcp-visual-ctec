@@ -2236,6 +2236,36 @@ const TANK_MASTER= [
     "altTank": "",
     "altKg": null,
     "note": "PRODUTO FLEXIVEL, DEIXEI O TANQUE PADRÃO DE ONDE É FEITO GERALMENTE, MAS PODE SER FEITO EM QUALQUALQUER UM MENCIONADO | Mesma família operacional do DORUM CITRUS; revisar se necessário."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "PEROLA ULTRA",
+    "manufacturing": "Terceirizado",
+    "rule": "Flexível",
+    "mainTank": "3-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1400,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Terceirizado — mesma família operacional do Surfa Drop Acelera Fix (Tanque 3-F)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "PEROLA GREEN",
+    "manufacturing": "Terceirizado",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Terceirizado — mesma família operacional do Surfa Drop Control (Tanque 4-F)."
   }
 ];
 
@@ -2299,7 +2329,9 @@ const DENSITY_SEED= {
   "DORUM AMINO MIX": 1.32,
   "DORUM MIX": 1.17,
   "DORUM MATURACAO": 1.27,
-  "DORUM FORCE": 1.18
+  "DORUM FORCE": 1.18,
+  "PEROLA ULTRA": 1.06,
+  "PEROLA GREEN": 1.1
 };
 
 const FORMULA_DENSITY= {
@@ -2350,7 +2382,9 @@ const FORMULA_DENSITY= {
   "DORUM AMINO MIX": 1.32,
   "DORUM MIX": 1.17,
   "DORUM MATURAÇÃO": 1.27,
-  "DORUM FORCE": 1.18
+  "DORUM FORCE": 1.18,
+  "PEROLA ULTRA": 1.06,
+  "PEROLA GREEN": 1.1
 };
 
 const DENSITY_NOTES= {

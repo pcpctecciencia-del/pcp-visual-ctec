@@ -4670,6 +4670,49 @@ const FORMULAS= [
     "components": []
   },
   {
+    "name": "PEROLA ULTRA",
+    "status": "VARIAÇÃO",
+    "base": "SURFA DROP ACELERA FIX",
+    "note": "Baseada no Surfa Drop Acelera Fix (editável na Engenharia para ajuste fino).",
+    "pending": false,
+    "components": [
+      { "material": "AGUA", "pct": 77.45 },
+      { "material": "LAURIL ETER SULFATO DE SODIO 70% (TEXAPON/LESS)", "pct": 1.93 },
+      { "material": "ALCOOL GRAXO ETOXILADO C9-11", "pct": 5.78 },
+      { "material": "D-LIMONENO", "pct": 2.5 },
+      { "material": "ACIDO SULFONICO 90%", "pct": 1.93 },
+      { "material": "ANTIESPUMA SILICONE (SILFOAM SE 39)", "pct": 0.39 },
+      { "material": "ACIDO ETIDRONICO (SEQUEST HEDP EXTRA)", "pct": 0.77 },
+      { "material": "ISOTIAZOLINONAS MISTURA (CONSERVE CX)", "pct": 0.04 },
+      { "material": "CORANTE AMARELO 23 CI 19140", "pct": 0.0057 },
+      { "material": "CORANTE LARANJA CI 15510", "pct": 0.0057 },
+      { "material": "HIDROXIDO DE SODIO 50% (SODA CAUSTICA)", "pct": 1.2 },
+      { "material": "CLORETO DE SODIO (SAL)", "pct": 8.0 }
+    ]
+  },
+  {
+    "name": "PEROLA GREEN",
+    "status": "VARIAÇÃO",
+    "base": "SURFA DROP CONTROL",
+    "note": "Baseada no Surfa Drop Control (editável na Engenharia para ajuste fino).",
+    "pending": false,
+    "components": [
+      { "material": "AGUA", "pct": 61.25 },
+      { "material": "ISOTIAZOLINONAS MISTURA (CONSERVE CX)", "pct": 0.1 },
+      { "material": "FOSFATO MONOSODICO (FM 100)", "pct": 0.8 },
+      { "material": "GOMA XANTANA MESH 200", "pct": 0.6 },
+      { "material": "HIDROXIDO DE SODIO 50% (SODA CAUSTICA)", "pct": 0.25 },
+      { "material": "ACIDO SULFONICO 90%", "pct": 1.5 },
+      { "material": "GLICERINA BIDESTILADA VEGETAL", "pct": 5.0 },
+      { "material": "LAURIL ETER SULFATO DE SODIO 70% (TEXAPON/LESS)", "pct": 3.5 },
+      { "material": "ACIDO ETIDRONICO (SEQUEST HEDP EXTRA)", "pct": 1.5 },
+      { "material": "ANTIDERIVA (AG2003-TRIDECANOLETOXILENO)", "pct": 8.0 },
+      { "material": "CORANTE AMARELO ML CI 13065", "pct": 0.5 },
+      { "material": "ACIDO FOSFORICO 85%", "pct": 15.0 },
+      { "material": "ANTIESPUMA SILICONE (SILFOAM SE 39)", "pct": 2.0 }
+    ]
+  },
+  {
     "name": "DERMA PÓS",
     "status": "BASE",
     "base": "",
@@ -5938,6 +5981,22 @@ const PROD_FORMULA= [
     "formula": "DORUM CITRUS PLUS",
     "relation": "VARIAÇÃO",
     "note": "Novo produto informado pelo usuário; variação do DORUM CITRUS.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "PEROLA ULTRA",
+    "formula": "PEROLA ULTRA",
+    "relation": "VARIAÇÃO",
+    "note": "Terceirizado — variação baseada em SURFA DROP ACELERA FIX.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "PEROLA GREEN",
+    "formula": "PEROLA GREEN",
+    "relation": "VARIAÇÃO",
+    "note": "Terceirizado — variação baseada em SURFA DROP CONTROL.",
     "active": true,
     "line": "MAPA AGRÍCOLA ADJUVANTES"
   }

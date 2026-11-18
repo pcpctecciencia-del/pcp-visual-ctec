@@ -219,10 +219,19 @@ function v75NormalizeSamples(){
 }
 
 /* Uma única linha de amostra 150 mL por produto na criação da batelada.
-   Se houver um SKU real do CIGAM, ele tem preferência sobre a amostra virtual. */
+   Exibe sempre todas as apresentações cadastradas do produto selecionado na batelada,
+   mesmo quando for terceirizado ou sob demanda com pedido em mãos antes de sair no relatório CIGAM. */
 productSkus=function(prod){
-  const all=(D||[]).filter(x=>norm(x.produto)===norm(prod)&&!(isThird(x)&&x.semPedido));
-  const main=all.filter(x=>!isSampleSku(x));
+  const all=(D||[]).filter(x=>norm(x.produto)===norm(prod));
+  let main=all.filter(x=>!isSampleSku(x));
+  if(!main.length && typeof v46PackRows==='function'){
+    const virtual=v46PackRows(prod,norm(prod)===norm('Tec Oxi PY')?'Tec Oxi Exportação':prod)||[];
+    virtual.forEach(r=>{
+      let exists=(D||[]).find(x=>norm(x.item)===norm(r.item));
+      if(!exists){D.push(r);exists=r;}
+      if(!main.includes(exists))main.push(exists);
+    });
+  }
   if(norm(prod)==='TABLETE CLOR'||norm(prod)==='TABLET CLOR')return main;
   const samples=all.filter(isSampleSku).sort((a,b)=>{
     const ar=String(a.cod||'').trim()?0:1, br=String(b.cod||'').trim()?0:1;

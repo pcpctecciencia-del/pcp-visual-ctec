@@ -576,7 +576,7 @@ refreshBatchCalc=function(){
       half=tankStandardHalfKg(prod,tank);
 
   $('batchKg').readOnly=false;
-  $('batchCalcKg').textContent=calcKg===null?'Densidade pendente':fmtKg(calcKg);
+  $('batchCalcKg').textContent=dens===null?'Densidade pendente':fmtKg(calc.unknown===0?calc.total:0);
   $('batchDensityMsg').textContent=dens===null
     ?(densityNote(prod)||'Informe a densidade para calcular os kg equivalentes das embalagens.')
     :'Kg equivalente das embalagens = quantidade × densidade × litragem';
@@ -659,7 +659,11 @@ saveBatch=function(){
   let mainQty=0,sampleQty=0;
   Object.entries(dist).forEach(([item,d])=>{
     let q=(N(d.mto)||0)+(N(d.mts)||0);
-    if(isSampleItem(item))sampleQty+=q;else mainQty+=q
+    if(isSampleItem(item))sampleQty+=q;else mainQty+=q;
+    if(q>0){
+      let sku=(D||[]).find(z=>z.item===item||norm(z.item||'')===norm(item));
+      if(sku){sku.pedidoAtivo=true;sku.semPedido=false;}
+    }
   });
 
   if(date&&mainQty<=0){alert('Para programar em uma data, informe as quantidades da batelada.');return}
@@ -813,7 +817,7 @@ refreshBatchCalc=function(){
       half=tankStandardHalfKg(prod,tank);
 
   $('batchKg').readOnly=false;
-  $('batchCalcKg').textContent=calcKg===null?'Densidade pendente':fmtKg(calcKg);
+  $('batchCalcKg').textContent=dens===null?'Densidade pendente':fmtKg(calc.unknown===0?calc.total:0);
   $('batchDensityMsg').textContent=dens===null
     ?(densityNote(prod)||'Informe a densidade para calcular os kg equivalentes das embalagens.')
     :'Kg equivalente das embalagens = quantidade × densidade × litragem';
@@ -869,7 +873,11 @@ saveBatch=function(){
   let mainQty=0,sampleQty=0;
   Object.entries(dist).forEach(([item,d])=>{
     let q=(N(d.mto)||0)+(N(d.mts)||0);
-    if(isSampleItem(item))sampleQty+=q;else mainQty+=q
+    if(isSampleItem(item))sampleQty+=q;else mainQty+=q;
+    if(q>0){
+      let sku=(D||[]).find(z=>z.item===item||norm(z.item||'')===norm(item));
+      if(sku){sku.pedidoAtivo=true;sku.semPedido=false;}
+    }
   });
 
   if(date&&mainQty<=0){

@@ -251,10 +251,11 @@ function ignore(n,c){return String(c)==='229'||/BOMBA EXTRATORA|APLICADOR SEM RE
 function sample(n,c,e){
   if(!/150\s*ML|AMOSTRA/i.test(n))return null;
   let raw=n.replace(/\bAMOSTRA\b/ig,'').replace(/\b150\s*ML\b/ig,'').replace(/^[-–—:\s]+|[-–—:\s]+$/g,'').trim();
-  let prod=batchProductOptions().find(p=>norm(p)===norm(raw))||raw;
-  let existing=D.find(z=>norm(z.produto)===norm(prod)&&isSampleSku(z));
-  if(existing){existing.cod=c;existing.est=e;existing.pedidoAtivo=true;existing.virtualSample=false;return existing}
-  let x={linha:'AMOSTRAS',produto:prod,ap:'150 ML',item:sampleItemName(prod),cod:c,ref:'',att:'',est:e,atual:'',pedidoAtivo:true,hist:[],virtualSample:false};D.push(x);return x
+  let rawKey=key(raw);
+  let prod=D.find(z=>!isSampleSku(z)&&key(z.produto)===rawKey)?.produto||batchProductOptions().find(p=>key(p)===rawKey)||raw;
+  let existing=D.find(z=>isSampleSku(z)&&(String(z.cod||'').replace(/^0+/,'')===String(c||'').replace(/^0+/,'')||key(z.produto)===key(prod)));
+  if(existing){existing.linha='AMOSTRAS';existing.produto=prod;existing.ap='150 ML';existing.item=sampleItemName(prod);existing.cod=c;existing.est=e;existing.pedidoAtivo=true;existing.semPedido=false;existing.sampleCancelled=false;existing.virtualSample=false;return existing}
+  let x={linha:'AMOSTRAS',produto:prod,ap:'150 ML',item:sampleItemName(prod),cod:c,ref:75,att:40,est:e,atual:'',pedidoAtivo:true,semPedido:false,sampleCancelled:false,hist:[],virtualSample:false};D.push(x);return x
 }
 async function importPDF(file){$('msg').textContent=' Lendo relatório...';R=[];I=[];D.forEach(x=>{if(demand(x)||isThird(x))x.pedidoAtivo=false});let rec=parse(await linesPDF(file)),upd=0,rev=0,ign=0,tercEnc=0,dt=new Date().toLocaleString('pt-BR');for(let r of rec){if(ignore(r.nome,r.cod)){I.push({cod:r.cod,nome:r.nome,est:r.est});ign++;continue}let x=find(r.cod,r.nome)||sample(r.nome,r.cod,r.est);if(!x){R.push({cod:r.cod,nome:r.nome,est:r.est});rev++;continue}x.cod=r.cod;x.est=r.est;x.atual=dt;x.semPedido=false;if(demand(x)||isThird(x))x.pedidoAtivo=true;x.hist=x.hist||[];x.hist.push({data:dt,estoque:r.est,rel:file.name});upd++}
 D.forEach(x=>{if(isThird(x)&&!x.pedidoAtivo){let old=N(x.est);if(!x.semPedido){if(old!==null)x.ultimoSaldoEncerrado=old;x.hist=x.hist||[];x.hist.push({data:dt,estoque:old!==null?old:'',rel:file.name,evento:'ENCERRADO — não consta no relatório atual'});tercEnc++}x.est='';x.semPedido=true;x.atual=dt;}});

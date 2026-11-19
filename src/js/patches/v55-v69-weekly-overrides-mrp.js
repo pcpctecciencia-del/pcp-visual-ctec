@@ -1283,10 +1283,13 @@ function v63ClearStockOverridesFor(x){
   });
 }
 function v63AreaFor(x){
+  if(typeof isSampleSku==='function'&&isSampleSku(x))return 'AMOSTRAS';
   OPS.v63AreaOverrides=OPS.v63AreaOverrides||{};
   OPS.areaOverrides=OPS.areaOverrides||{};
   let k=v63NormProduct(x?.produto);
-  return OPS.v63AreaOverrides[k]||OPS.areaOverrides[k]||String(x?.linha||'').trim();
+  let ov=OPS.v63AreaOverrides[k]||OPS.areaOverrides[k]||'';
+  if(ov&&norm(ov)!=='AMOSTRAS')return ov;
+  return String(x?.linha||'').trim();
 }
 function v63StockOverrideFor(x){
   OPS.v63StockOverrides=OPS.v63StockOverrides||{};
@@ -1363,9 +1366,11 @@ function v63EnsureAreaControl(){
 
 function v63SetArea(product,area,now){
   let pk=v63NormProduct(product);
-  OPS.v63AreaOverrides[pk]=area;
-  OPS.areaOverrides[pk]=area; // compatibilidade com V60/V62
-  D.filter(z=>v63NormProduct(z.produto)===pk).forEach(z=>{
+  if(norm(area)!=='AMOSTRAS'){
+    OPS.v63AreaOverrides[pk]=area;
+    OPS.areaOverrides[pk]=area; // compatibilidade com V60/V62
+  }
+  D.filter(z=>v63NormProduct(z.produto)===pk&&!(typeof isSampleSku==='function'&&isSampleSku(z))).forEach(z=>{
     let before=String(z.linha||'').trim();
     z.linha=area;
     if(before!==area){

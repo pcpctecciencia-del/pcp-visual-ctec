@@ -161,12 +161,14 @@ function applyRemoteRow(row, sourceLabel = 'nuvem') {
     const hadTableteV108 = Boolean(OPS && OPS.tableteClorUnificadoV108);
     const hadDorumV111 = Boolean(OPS && OPS.dorumPeracidUnificadoV111);
     const hadPerolaV113 = Boolean(OPS && OPS.perolaCadastroV113);
+    const hadSamplesV114 = Boolean(OPS && OPS.amostrasVinculadasOrdenadasV114);
     try { if (typeof window.applyFormulaOverrides === 'function') window.applyFormulaOverrides(); } catch (e) {}
     try { if (typeof window.v102Run === 'function') window.v102Run(); } catch (e) {}
     try { if (typeof window.v104ApplyProFormulaLinks === 'function') window.v104ApplyProFormulaLinks(); } catch (e) {}
     try { if (typeof window.v106MergeAliases === 'function') window.v106MergeAliases(); } catch (e) {}
     try { if (typeof window.v63ApplyAll === 'function') window.v63ApplyAll(); } catch (e) {}
-    const migratedTableteV108 = (!hadTableteV108 && Boolean(OPS && OPS.tableteClorUnificadoV108)) || (!hadDorumV111 && Boolean(OPS && OPS.dorumPeracidUnificadoV111)) || (!hadPerolaV113 && Boolean(OPS && OPS.perolaCadastroV113));
+    try { if (typeof window.v114UnifySamplesAndSortSectors === 'function') window.v114UnifySamplesAndSortSectors(false); } catch (e) {}
+    const migratedTableteV108 = (!hadTableteV108 && Boolean(OPS && OPS.tableteClorUnificadoV108)) || (!hadDorumV111 && Boolean(OPS && OPS.dorumPeracidUnificadoV111)) || (!hadPerolaV113 && Boolean(OPS && OPS.perolaCadastroV113)) || (!hadSamplesV114 && Boolean(OPS && OPS.amostrasVinculadasOrdenadasV114));
 
     // Persistir localmente sem disparar novo push
     origSave();

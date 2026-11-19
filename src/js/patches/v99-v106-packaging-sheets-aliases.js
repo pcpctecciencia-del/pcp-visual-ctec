@@ -465,8 +465,259 @@ function v106MergeAliases(){
     OPS.perolaCadastroV113=true;
   }catch(e){console.error('V113 Perola Ultra/Green init',e)}
 
+  // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
+  try{
+    v114UnifySamplesAndSortSectors(false);
+    OPS.amostrasVinculadasOrdenadasV114=true;
+  }catch(e){console.error('V114 samples & sort',e)}
+
   try{save()}catch(e){console.error('V106 save',e)}
 }
+
+function v114SampleBaseKey(s){
+  return norm(String(s||''))
+    .replace(/^AMOSTRA\s*[-–—:]?\s*/i,'')
+    .replace(/\b150\s*ML\b/ig,'')
+    .replace(/\bIODO BLOCK 10000\b/g,'IODO BLOCK')
+    .replace(/\bMAMI IODO 10000\b/g,'MAMI IODO')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+function v114SectorRank(x){
+  if(!x)return 99;
+  if(typeof isSampleSku==='function'&&isSampleSku(x))return 5;
+  const l=norm(x.linha||'');
+  if(l==='AMOSTRAS')return 5;
+  if(l==='ANVISA')return 1;
+  if(l.includes('VETERIN'))return 2;
+  if(l.includes('FERTILIZ'))return 3;
+  if(l.includes('ADJUV'))return 4;
+  return 4.5;
+}
+function v114LineNameRank(line){
+  const l=norm(line||'');
+  if(l==='ANVISA')return 1;
+  if(l.includes('VETERIN'))return 2;
+  if(l.includes('FERTILIZ'))return 3;
+  if(l.includes('ADJUV'))return 4;
+  if(l==='AMOSTRAS')return 5;
+  return 4.5;
+}
+function v114ApRank(x){
+  if(typeof isSampleSku==='function'&&isSampleSku(x))return 150000;
+  const a=apInfo(x?.ap||x?.item||'');
+  if(a.kind==='L')return Number(a.liters)||9999;
+  if(a.kind==='KG')return 10000+(Number(a.kg)||9999);
+  return 99999;
+}
+function v114SortCatalog(){
+  if(!Array.isArray(D))return;
+  D.sort((a,b)=>{
+    const ra=v114SectorRank(a),rb=v114SectorRank(b);
+    if(ra!==rb)return ra-rb;
+    const pa=String(a?.produto||''),pb=String(b?.produto||'');
+    const pc=pa.localeCompare(pb,'pt-BR',{sensitivity:'base'});
+    if(pc!==0)return pc;
+    return v114ApRank(a)-v114ApRank(b);
+  });
+  const lines=[...new Set(D.map(x=>x.linha).filter(Boolean))].sort((a,b)=>v114LineNameRank(a)-v114LineNameRank(b)||a.localeCompare(b,'pt-BR'));
+  ['linha','stockLine'].forEach(id=>{
+    const sel=document.getElementById(id);
+    if(!sel)return;
+    const cur=sel.value;
+    sel.innerHTML='<option value="">Todas as linhas</option>'+lines.map(x=>`<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+    if(lines.includes(cur))sel.value=cur;
+  });
+}
+function v114UnifySamplesAndSortSectors(doSave=false){
+  if(!Array.isArray(D))return;
+  const mainByKey=new Map();
+  const mainRowByKey=new Map();
+  D.forEach(x=>{
+    if(!x||isSampleSku(x))return;
+    const k=v114SampleBaseKey(x.produto);
+    if(k&&!mainByKey.has(k)){
+      mainByKey.set(k,x.produto);
+      mainRowByKey.set(k,x);
+    }
+  });
+  (PACKAGING_MASTER||[]).forEach(p=>{
+    const k=v114SampleBaseKey(p?.product);
+    if(k&&!mainByKey.has(k))mainByKey.set(k,p.product);
+  });
+
+  // 1) Normalizar todas as amostras existentes em D e vincular ao nome canonico do produto
+  const sampleGroups=new Map();
+  for(let i=D.length-1;i>=0;i--){
+    const x=D[i];
+    if(!x||!isSampleSku(x))continue;
+    let baseKey=v114SampleBaseKey(x.produto||x.item||'');
+    if(v106Code(x.cod)==='212')baseKey=v114SampleBaseKey('Iodo Block');
+    const canonicalProd=mainByKey.get(baseKey)||String(x.produto||'').replace(/\b10000\b/g,'').trim()||'Produto';
+    const canonicalKey=v114SampleBaseKey(canonicalProd);
+    const mainRow=mainRowByKey.get(canonicalKey);
+
+    x.linha='AMOSTRAS';
+    x.ap='150 ML';
+    x.produto=canonicalProd;
+    x.item=`Amostra - ${canonicalProd} 150ML`;
+    if(mainRow&&!isThird(mainRow)){
+      x.tipo='Próprio';
+      x.semPedido=false;
+      x.sampleCancelled=false;
+      x.pedidoAtivo=true;
+      x.virtualSample=false;
+    }else if(!isThird(x)){
+      x.semPedido=false;
+      x.sampleCancelled=false;
+      x.pedidoAtivo=true;
+      x.virtualSample=false;
+    }
+    const isBol=/\(BOL\)/i.test(canonicalProd);
+    if(!isBol && !isThird(x)){
+      if(x.ref===''||x.ref===null||x.ref===undefined||Number(x.ref)===0)x.ref=75;
+      if(x.att===''||x.att===null||x.att===undefined||Number(x.att)===0)x.att=40;
+    }
+    if(!sampleGroups.has(canonicalKey))sampleGroups.set(canonicalKey,[]);
+    sampleGroups.get(canonicalKey).push(x);
+  }
+
+  // 2) Mesclar duplicatas de amostra do mesmo produto (ex.: IODO BLOCK 10000 + Iodo Block virtual)
+  sampleGroups.forEach((rows,k)=>{
+    if(rows.length<=1)return;
+    rows.sort((a,b)=>{
+      const ca=String(a.cod||'').trim()?10:0, cb=String(b.cod||'').trim()?10:0;
+      const ea=N(a.est)!==null?5:0, eb=N(b.est)!==null?5:0;
+      return (cb+eb)-(ca+ea);
+    });
+    const target=rows[0];
+    rows.slice(1).forEach(r=>{
+      if(!String(target.cod||'').trim()&&String(r.cod||'').trim())target.cod=r.cod;
+      if(N(target.est)===null&&N(r.est)!==null){target.est=r.est;if(r.atual)target.atual=r.atual;}
+      if((!target.ref||Number(target.ref)===0)&&Number(r.ref)>0)target.ref=r.ref;
+      if((!target.att||Number(target.att)===0)&&Number(r.att)>0)target.att=r.att;
+      if(Array.isArray(r.hist)&&r.hist.length)target.hist=[...(target.hist||[]),...r.hist];
+      const idx=D.indexOf(r);
+      if(idx>=0)D.splice(idx,1);
+    });
+  });
+
+  // 3) Garantir que os produtos proprios (e produtos com amostra na Engenharia de Embalagens) tenham sua amostra vinculada em D
+  const packSampleKeys=new Set((PACKAGING_MASTER||[]).filter(p=>p&&p.sample&&p.sample!=='-').map(p=>v114SampleBaseKey(p.product)));
+  mainRowByKey.forEach((mainRow,k)=>{
+    const prod=mainRow.produto;
+    if(!prod||/TABLETE?\s+CLOR/i.test(norm(prod)))return;
+    if(/EXPORTAC|EXPORTAÇÃO|\(BOL\)|\bPY\b/i.test(norm(prod)))return;
+    const isOwn=!isThird(mainRow);
+    const hasPackSample=packSampleKeys.has(k);
+    if(!isOwn && !hasPackSample)return;
+    const exists=D.find(z=>isSampleSku(z)&&v114SampleBaseKey(z.produto)===k);
+    if(!exists){
+      D.push({
+        linha:'AMOSTRAS',
+        produto:prod,
+        ap:'150 ML',
+        item:`Amostra - ${prod} 150ML`,
+        cod:'',
+        ref:isOwn?75:0,
+        att:isOwn?40:0,
+        est:'',
+        atual:'',
+        pedidoAtivo:isOwn,
+        semPedido:!isOwn,
+        sampleCancelled:false,
+        virtualSample:false,
+        tipo:mainRow.tipo||'Próprio',
+        hist:[]
+      });
+    }
+  });
+
+  // 4) Reconciliar chaves de amostra nas bateladas do PMP (ex.: Amostra - IODO BLOCK 10000 150ML -> Amostra - Iodo Block 150ML)
+  if(typeof MPS!=='undefined'&&MPS&&Array.isArray(MPS.batches)){
+    MPS.batches.forEach(b=>{
+      if(!b||!b.dist||typeof b.dist!=='object')return;
+      const bKey=v114SampleBaseKey(b.produto);
+      const canonicalProd=mainByKey.get(bKey)||b.produto;
+      const targetSampleItem=`Amostra - ${canonicalProd} 150ML`;
+      Object.keys(b.dist).forEach(itemKey=>{
+        if(/150\s*ML|AMOSTRA/i.test(itemKey) && itemKey!==targetSampleItem){
+          if(!b.dist[targetSampleItem])b.dist[targetSampleItem]=b.dist[itemKey];
+          delete b.dist[itemKey];
+        }
+      });
+    });
+  }
+
+  // 5) Limpar qualquer override de area em OPS que tenha marcado produto principal como AMOSTRAS
+  if(OPS){
+    [OPS.areaOverrides,OPS.v63AreaOverrides].filter(Boolean).forEach(map=>{
+      Object.keys(map).forEach(k=>{
+        if(norm(map[k])==='AMOSTRAS')delete map[k];
+      });
+    });
+  }
+
+  // 6) Ordenar todo o catalogo na ordem padrao: ANVISA -> MAPA VETERINARIO -> FERTILIZANTES -> ADJUVANTES -> AMOSTRAS
+  v114SortCatalog();
+  if(doSave){try{save()}catch(e){}}
+}
+window.v114UnifySamplesAndSortSectors=v114UnifySamplesAndSortSectors;
+window.v114SortCatalog=v114SortCatalog;
+
+// Garante que sampleSkuForProduct no PMP/Nova Batelada retorne sempre a amostra real vinculada em D
+sampleSkuForProduct=function(prod){
+  const k=v114SampleBaseKey(prod);
+  let x=(D||[]).find(z=>isSampleSku(z)&&v114SampleBaseKey(z.produto)===k);
+  if(x)return x;
+  const mainRow=(D||[]).find(z=>!isSampleSku(z)&&v114SampleBaseKey(z.produto)===k);
+  const canonicalProd=mainRow?.produto||prod;
+  const isOwn=!mainRow||!isThird(mainRow);
+  x={
+    linha:'AMOSTRAS',
+    produto:canonicalProd,
+    ap:'150 ML',
+    item:`Amostra - ${canonicalProd} 150ML`,
+    cod:'',
+    ref:isOwn?75:0,
+    att:isOwn?40:0,
+    est:'',
+    atual:'',
+    pedidoAtivo:isOwn,
+    semPedido:!isOwn,
+    sampleCancelled:false,
+    virtualSample:false,
+    tipo:mainRow?.tipo||'Próprio',
+    hist:[]
+  };
+  D.push(x);
+  v114SortCatalog();
+  return x;
+};
+
+// Garante que todas as amostras proprias e amostras ativas aparecam na Dashboard na ordem correta
+const v114VisPrev=vis;
+vis=function(){
+  v114SortCatalog();
+  return D.filter(x=>{
+    if(isSampleSku(x)){
+      if(isThird(x)&&x.semPedido&&!showThirdClosed)return false;
+      if(/\(BOL\)/i.test(x.produto||'') && N(x.est)===0 && !x.ref && !x.att && !showDemand)return true;
+      return true;
+    }
+    if(isThird(x)&&x.semPedido&&!showThirdClosed)return false;
+    let e=N(x.est);
+    if(e!==null&&e<0)return true;
+    if(!demand(x))return true;
+    return !!x.pedidoAtivo||showDemand;
+  });
+};
+
+const v114RenderPrev=render;
+render=function(){
+  v114UnifySamplesAndSortSectors(false);
+  return v114RenderPrev.apply(this,arguments);
+};
 
 window.v106MergeAliases=v106MergeAliases;
 v106MergeAliases();
@@ -514,6 +765,16 @@ find=function(c,n){
     const x=v106CanonicalRow(rule);
     x.cod=rule.code;x.nomeRelatorio=rule.report;x.tipo='Terceirizado';x.terceiroPedido=true;
     return x;
+  }
+  if(v106Code(c)==='212' || /150\s*ML|\bAMOSTRA\b/i.test(String(n||''))){
+    let sKey=v106Code(c)==='212'?v114SampleBaseKey('Iodo Block'):v114SampleBaseKey(n||'');
+    let sx=(D||[]).find(z=>isSampleSku(z)&&((v106Code(c)!=='0'&&v106Code(z.cod)===v106Code(c))||(sKey&&v114SampleBaseKey(z.produto)===sKey)));
+    if(sx){
+      sx.linha='AMOSTRAS';
+      sx.ap='150 ML';
+      if(c&&!String(sx.cod||'').trim())sx.cod=c;
+      return sx;
+    }
   }
   return v106FindPrev(c,n);
 };

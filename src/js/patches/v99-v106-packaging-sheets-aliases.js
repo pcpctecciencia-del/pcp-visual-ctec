@@ -336,7 +336,7 @@ function v106MergeAliases(){
     }
   }catch(e){console.error('V108 Tablete Clor merge',e)}
 
-  // V111: Unificacao de "Peracid Oxi Dorum" (cadastro errado) + 001096 DORUM PERACID OXI 50KG em "Dorum Peracid Oxi"
+  // V111 + V116: Unificacao de "Peracid Oxi Dorum" + 001094 (5KG/5L), 001095 (20KG/20L) e 001096 (50KG/50L) em "Dorum Peracid Oxi"
   try{
     const OLD='Peracid Oxi Dorum',NEW='Dorum Peracid Oxi',OLDN=norm(OLD),NEWN=norm(NEW);
     const isOldName=s=>norm(s||'')===OLDN;
@@ -368,41 +368,51 @@ function v106MergeAliases(){
         z.item=String(z.item||'').replace(new RegExp(OLD,'ig'),NEW);
       }
     });
-    const isDorum=z=>z&&(norm(z.produto||'')===NEWN||v106Code(z.cod)==='1096'||/DORUM PERACID OXI/.test(norm(z.item||'')));
-    let dTarget=(D||[]).find(z=>norm(z.produto||'')===NEWN&&Number(apInfo(z.ap||z.item||'').liters)===50&&apInfo(z.ap||z.item||'').kind==='L');
-    if(!dTarget){
-      dTarget={linha:'ANVISA',produto:NEW,ap:'50',item:NEW+' 50L',cod:'001096',ref:0,att:0,est:'',atual:'',pedidoAtivo:false,hist:[],tipo:'Terceirizado',marca:'Terceirizada',fabricacao:'Interna',semPedido:true};
-      D.push(dTarget);
-    }
-    // Remove duplicatas criadas pela importacao (ex.: "DORUM PERACID OXI 50KG") mesclando saldo/historico na 50L
-    for(let i=D.length-1;i>=0;i--){
-      const z=D[i];
-      if(z===dTarget||!isDorum(z))continue;
-      const sameFamily50=norm(z.produto||'')!==NEWN||v106Code(z.cod)==='1096';
-      if(!sameFamily50)continue;
-      if(z.est!==''&&z.est!==null&&z.est!==undefined){dTarget.est=z.est;if(z.atual)dTarget.atual=z.atual;}
-      if(Array.isArray(z.hist)&&z.hist.length)dTarget.hist=[...(dTarget.hist||[]),...z.hist];
-      D.splice(i,1);
-    }
-    if(Array.isArray(R)&&R.length){
-      const revIdx=R.findIndex(r=>v106Code(r.cod)==='1096'||/DORUM PERACID OXI/.test(norm(r.nome||'')));
-      if(revIdx>=0){
-        const rev=R[revIdx];
-        if(rev.est!==undefined&&rev.est!==null&&rev.est!==''){dTarget.est=rev.est;dTarget.atual=now;}
-        R.splice(revIdx,1);
+    const DORUM_PERACID_SKUS=[
+      {ap:'5',cod:'001094',report:'DORUM PERACID OXI 5KG',stock:-80},
+      {ap:'20',cod:'001095',report:'DORUM PERACID OXI 20KG',stock:-40},
+      {ap:'50',cod:'001096',report:'DORUM PERACID OXI 50KG',stock:-32}
+    ];
+    DORUM_PERACID_SKUS.forEach(s=>{
+      let dTarget=(D||[]).find(z=>norm(z.produto||'')===NEWN&&Number(apInfo(z.ap||z.item||'').liters||apInfo(z.ap||z.item||'').kg)===Number(s.ap));
+      if(!dTarget){
+        dTarget={linha:'ANVISA',produto:NEW,ap:s.ap,item:`${NEW} ${s.ap}L`,cod:s.cod,ref:0,att:0,est:s.stock,atual:now,pedidoAtivo:true,hist:[],tipo:'Terceirizado',marca:'Terceirizada',fabricacao:'Interna',semPedido:false,terceiroPedido:true};
+        D.push(dTarget);
       }
-    }
-    dTarget.linha=dTarget.linha&&norm(dTarget.linha)!=='AMOSTRAS'?dTarget.linha:'ANVISA';
-    dTarget.produto=NEW;dTarget.ap='50';dTarget.item=NEW+' 50L';dTarget.cod='001096';
-    dTarget.tipo='Terceirizado';dTarget.nomeRelatorio='DORUM PERACID OXI 50KG';
-    if(!OPS.dorumPeracidUnificadoV111){
-      if(dTarget.est===''||dTarget.est===null||dTarget.est===undefined)dTarget.est=-28;
-      dTarget.atual=dTarget.atual||now;
-      dTarget.pedidoAtivo=true;dTarget.semPedido=false;dTarget.terceiroPedido=true;
-      dTarget.hist=dTarget.hist||[];
-      dTarget.hist.push({data:now,estoque:dTarget.est,rel:'001096 — DORUM PERACID OXI 50KG',evento:'Unificado Peracid Oxi Dorum + 001096 DORUM PERACID OXI 50KG em Dorum Peracid Oxi'});
-      OPS.dorumPeracidUnificadoV111=true;
-    }
+      // Remove duplicatas criadas pela importacao para esta mesma apresentacao
+      for(let i=D.length-1;i>=0;i--){
+        const z=D[i];
+        if(z===dTarget||!z)continue;
+        const zSize=Number(apInfo(z.ap||z.item||'').liters||apInfo(z.ap||z.item||'').kg)||0;
+        const sameCode=v106Code(z.cod)===v106Code(s.cod);
+        const sameFam=(norm(z.produto||'')===NEWN||/DORUM PERACID OXI|PERACID OXI DORUM/.test(norm(z.item||z.produto||'')))&&zSize===Number(s.ap);
+        if(sameCode||sameFam){
+          if(z.est!==''&&z.est!==null&&z.est!==undefined){dTarget.est=z.est;if(z.atual)dTarget.atual=z.atual;}
+          if(Array.isArray(z.hist)&&z.hist.length)dTarget.hist=[...(dTarget.hist||[]),...z.hist];
+          D.splice(i,1);
+        }
+      }
+      if(Array.isArray(R)&&R.length){
+        const revIdx=R.findIndex(r=>v106Code(r.cod)===v106Code(s.cod)||(/DORUM PERACID OXI/.test(norm(r.nome||''))&&Number((norm(r.nome||'').match(/\b(5|20|50|200)\s*(L|KG)\b/)||[])[1])===Number(s.ap)));
+        if(revIdx>=0){
+          const rev=R[revIdx];
+          if(rev.est!==undefined&&rev.est!==null&&rev.est!==''){dTarget.est=rev.est;dTarget.atual=now;}
+          R.splice(revIdx,1);
+        }
+      }
+      dTarget.linha=dTarget.linha&&norm(dTarget.linha)!=='AMOSTRAS'?dTarget.linha:'ANVISA';
+      dTarget.produto=NEW;dTarget.ap=s.ap;dTarget.item=`${NEW} ${s.ap}L`;dTarget.cod=s.cod;
+      dTarget.tipo='Terceirizado';dTarget.terceiroPedido=true;dTarget.marca='Terceirizada';dTarget.fabricacao='Interna';dTarget.nomeRelatorio=s.report;
+      if(!OPS.dorumPeracidAllSizesV116){
+        dTarget.est=s.stock;
+        dTarget.atual=now;
+        dTarget.pedidoAtivo=true;dTarget.semPedido=false;
+        dTarget.hist=dTarget.hist||[];
+        dTarget.hist.push({data:now,estoque:s.stock,rel:`${s.cod} — ${s.report}`,evento:`Vinculado ${s.report} em ${NEW} ${s.ap}L`});
+      }
+    });
+    OPS.dorumPeracidUnificadoV111=true;
+    OPS.dorumPeracidAllSizesV116=true;
     if(typeof MPS!=='undefined'&&MPS){
       (MPS.batches||[]).forEach(b=>{
         if(isOldName(b.produto))b.produto=NEW;
@@ -410,20 +420,20 @@ function v106MergeAliases(){
       });
       [MPS.plans,MPS.masterPlans].filter(Boolean).forEach(group=>Object.values(group).forEach(renameKeys));
     }
-  }catch(e){console.error('V111 Dorum Peracid Oxi merge',e)}
+  }catch(e){console.error('V111/V116 Dorum Peracid Oxi merge',e)}
 
-  // V113: Cadastro completo de PEROLA ULTRA (20438/20439/20440) e PEROLA GREEN (20441/20442/20443)
+  // V113: Cadastro completo de PEROLA ULTRA (20438/20439/20440) e PEROLA GREEN (002387/20441, 002388/20442, 20443)
   try{
     const PEROLA_SKUS=[
-      {produto:'PEROLA ULTRA',ap:'1',item:'PEROLA ULTRA 1L',cod:'20438',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
-      {produto:'PEROLA ULTRA',ap:'5',item:'PEROLA ULTRA 5L',cod:'20439',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
-      {produto:'PEROLA ULTRA',ap:'20',item:'PEROLA ULTRA 20L',cod:'20440',formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
-      {produto:'PEROLA GREEN',ap:'1',item:'PEROLA GREEN 1L',cod:'20441',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
-      {produto:'PEROLA GREEN',ap:'5',item:'PEROLA GREEN 5L',cod:'20442',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
-      {produto:'PEROLA GREEN',ap:'20',item:'PEROLA GREEN 20L',cod:'20443',formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800}
+      {produto:'PEROLA ULTRA',ap:'1',item:'PEROLA ULTRA 1L',cod:'20438',altCodes:['20438'],formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA ULTRA',ap:'5',item:'PEROLA ULTRA 5L',cod:'20439',altCodes:['20439'],formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA ULTRA',ap:'20',item:'PEROLA ULTRA 20L',cod:'20440',altCodes:['20440'],formula:'PEROLA ULTRA',base:'SURFA DROP ACELERA FIX',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'1',item:'PEROLA GREEN 1L',cod:'002387',altCodes:['2387','20441'],formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'5',item:'PEROLA GREEN 5L',cod:'002388',altCodes:['2388','20442'],formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800},
+      {produto:'PEROLA GREEN',ap:'20',item:'PEROLA GREEN 20L',cod:'20443',altCodes:['20443'],formula:'PEROLA GREEN',base:'SURFA DROP CONTROL',refKg:2800}
     ];
     PEROLA_SKUS.forEach(s=>{
-      let row=(D||[]).find(z=>v106Code(z.cod)===v106Code(s.cod)||(norm(z.produto)===norm(s.produto)&&Number(apInfo(z.ap||z.item||'').liters)===Number(s.ap)&&apInfo(z.ap||z.item||'').kind==='L'));
+      let row=(D||[]).find(z=>s.altCodes.includes(v106Code(z.cod))||(norm(z.produto)===norm(s.produto)&&Number(apInfo(z.ap||z.item||'').liters)===Number(s.ap)&&apInfo(z.ap||z.item||'').kind==='L'));
       if(!row){
         row={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:s.produto,ap:s.ap,item:s.item,cod:s.cod,ref:0,att:0,est:'',atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
         D.push(row);
@@ -432,7 +442,7 @@ function v106MergeAliases(){
         row.produto=s.produto;
         row.ap=s.ap;
         row.item=s.item;
-        row.cod=s.cod;
+        if(!String(row.cod||'').trim()||s.altCodes.includes(v106Code(row.cod)))row.cod=s.cod;
         row.tipo='Terceirizado';
         row.terceiroPedido=true;
         row.marca='Terceirizada';
@@ -443,7 +453,7 @@ function v106MergeAliases(){
         }
       }
       if(Array.isArray(R)&&R.length){
-        const rIdx=R.findIndex(r=>v106Code(r.cod)===v106Code(s.cod)||norm(r.nome||'')===norm(s.item));
+        const rIdx=R.findIndex(r=>s.altCodes.includes(v106Code(r.cod))||norm(r.nome||'')===norm(s.item));
         if(rIdx>=0){
           const rev=R[rIdx];
           if(rev.est!==undefined&&rev.est!==null&&rev.est!==''){row.est=rev.est;row.atual=now;row.pedidoAtivo=true;row.semPedido=false;}
@@ -525,6 +535,66 @@ function v106MergeAliases(){
     OPS.preFortyVinculadoV115=true;
     v114SortCatalog();
   }catch(e){console.error('V115 Pre Forty merge',e)}
+
+  // V116: Sincronizacao completa dos terceirizados e codigos presentes no relatorio 3011TARDE2.pdf (30/11/2026 13:03:20)
+  try{
+    const V116_THIRD_ACTIVE=[
+      {produto:'Pré Forty',ap:'20',cod:'000024',report:'DORUM PRE FORTY 20L',est:-50},
+      {produto:'Pré Forty',ap:'50',cod:'000025',report:'DORUM PRE FORTY 50L',est:-36},
+      {produto:'Clor Premium Dorum',ap:'20',cod:'001087',report:'DORUM CLOR PREMIUM 20L',est:-140},
+      {produto:'Clor Premium Dorum',ap:'50',cod:'001088',report:'DORUM CLOR PREMIUM 50L',est:-56},
+      {produto:'Acid Dorum',ap:'50',cod:'001092',report:'DORUM ACID 50L',est:-56},
+      {produto:'Dorum Peracid Oxi',ap:'5',cod:'001094',report:'DORUM PERACID OXI 5KG',est:-80},
+      {produto:'Dorum Peracid Oxi',ap:'20',cod:'001095',report:'DORUM PERACID OXI 20KG',est:-40},
+      {produto:'Dorum Peracid Oxi',ap:'50',cod:'001096',report:'DORUM PERACID OXI 50KG',est:-32},
+      {produto:'Dorum Pos Green',ap:'50',cod:'001112',report:'DORUM POS GREEN 50L',est:-56},
+      {produto:'Farma Green Premium',ap:'20',cod:'001764',report:'FARMA GREEN PREMIUM 20L',est:-75},
+      {produto:'Farma Green Premium',ap:'50',cod:'001765',report:'FARMA GREEN PREMIUM 50L',est:-30},
+      {produto:'DORUM NEUTRAL',ap:'1',cod:'001980',report:'DORUM NEUTRAL 1L',est:-624},
+      {produto:'DORUM NEUTRAL',ap:'5',cod:'001981',report:'DORUM NEUTRAL 5L',est:-320},
+      {produto:'DORUM NEUTRAL',ap:'20',cod:'001982',report:'DORUM NEUTRAL 20L',est:-80},
+      {produto:'DORUM REDUX PH',ap:'1',cod:'001984',report:'DORUM REDUX PH 1L',est:-348},
+      {produto:'DORUM REDUX PH',ap:'5',cod:'001985',report:'DORUM REDUX PH 5L',est:-280},
+      {produto:'DORUM MIX',ap:'5',cod:'001988',report:'DORUM MIX 5L',est:-300},
+      {produto:'DORUM MIX',ap:'20',cod:'001989',report:'DORUM MIX 20L',est:-250},
+      {produto:'PEROLA GREEN',ap:'1',cod:'002387',report:'PEROLA GREEN 1L',est:0},
+      {produto:'PEROLA GREEN',ap:'5',cod:'002388',report:'PEROLA GREEN 5L',est:0},
+      {produto:'Protevet Alcalino',ap:'5',cod:'899',report:'PROTEVET ALCALINO DESINCRUSTANTE 5L',est:-8},
+      {produto:'Protevet Alcalino',ap:'20',cod:'900',report:'PROTEVET ALCALINO DESINCRUSTANTE 20L',est:0},
+      {produto:'Protevet Alcalino',ap:'50',cod:'901',report:'PROTEVET ALCALINO DESINCRUSTANTE 50L',est:0},
+      {produto:'Protevet Pré Foam',ap:'5',cod:'911',report:'PROTEVET PRE FOAM 5L',est:-60},
+      {produto:'Protevet Pré Foam',ap:'20',cod:'912',report:'PROTEVET PRE FOAM 20L',est:-60},
+      {produto:'Protevet Pré Foam',ap:'50',cod:'913',report:'PROTEVET PRE FOAM 50L',est:-26},
+      {produto:'Protevet Green',ap:'20',cod:'920',report:'PROTEVET GREEN 20L',est:2},
+      {produto:'Protevet Green',ap:'50',cod:'921',report:'PROTEVET GREEN 50L',est:0}
+    ];
+    V116_THIRD_ACTIVE.forEach(item=>{
+      let row=(D||[]).find(z=>norm(z.produto)===norm(item.produto)&&Number(apInfo(z.ap||z.item||'').liters||apInfo(z.ap||z.item||'').kg)===Number(item.ap));
+      if(!row)return;
+      row.cod=item.cod;
+      row.nomeRelatorio=item.report;
+      row.tipo='Terceirizado';
+      row.terceiroPedido=true;
+      if(!OPS.relatorio3011Tarde2SyncV116){
+        row.est=item.est;
+        row.atual='30/11/2026, 13:23:00';
+        row.pedidoAtivo=true;
+        row.semPedido=false;
+      }
+      if(Array.isArray(R)&&R.length){
+        for(let i=R.length-1;i>=0;i--){
+          if(String(R[i]?.cod||'').trim()===item.cod||norm(R[i]?.nome||'')===norm(item.report))R.splice(i,1);
+        }
+      }
+    });
+    if(Array.isArray(R)&&R.length){
+      for(let i=R.length-1;i>=0;i--){
+        if(['194','201','228','229','31000070','31000071'].includes(v106Code(R[i]?.cod)))R.splice(i,1);
+      }
+    }
+    OPS.relatorio3011Tarde2SyncV116=true;
+    v114SortCatalog();
+  }catch(e){console.error('V116 sync 3011TARDE2',e)}
 
   try{save()}catch(e){console.error('V106 save',e)}
 }
@@ -788,27 +858,31 @@ find=function(c,n){
     return x;
   }
   const rule=v106RuleByCode(c)||v106RuleByName(n);
-  if(v106Code(c)==='1096' || /DORUM PERACID OXI|PERACID OXI DORUM/.test(norm(n||''))){
-    let x=(D||[]).find(z=>norm(z.produto)===norm('Dorum Peracid Oxi')&&Number(apInfo(z.ap||z.item||'').liters)===50&&apInfo(z.ap||z.item||'').kind==='L')||(D||[]).find(z=>v106Code(z.cod)==='1096');
+  if(['1094','1095','1096'].includes(v106Code(c)) || /DORUM PERACID OXI|PERACID OXI DORUM/.test(norm(n||''))){
+    const cStrip=v106Code(c);
+    const sNorm=norm(n||'');
+    const dpAp=cStrip==='1094'?'5':cStrip==='1095'?'20':cStrip==='1096'?'50':((sNorm.match(/\b(5|20|50|200)\s*(L|KG)\b/)||[])[1]||'50');
+    const dpCod=dpAp==='5'?'001094':dpAp==='20'?'001095':dpAp==='50'?'001096':(String(c||'').trim()||'');
+    let x=(D||[]).find(z=>norm(z.produto)===norm('Dorum Peracid Oxi')&&Number(apInfo(z.ap||z.item||'').liters||apInfo(z.ap||z.item||'').kg)===Number(dpAp))||(dpCod?(D||[]).find(z=>v106Code(z.cod)===v106Code(dpCod)):null);
     if(!x){
-      x={linha:'ANVISA',produto:'Dorum Peracid Oxi',ap:'50',item:'Dorum Peracid Oxi 50L',cod:'001096',ref:0,att:0,est:'',atual:'',pedidoAtivo:true,hist:[],tipo:'Terceirizado',marca:'Terceirizada',fabricacao:'Interna',semPedido:false};
+      x={linha:'ANVISA',produto:'Dorum Peracid Oxi',ap:dpAp,item:`Dorum Peracid Oxi ${dpAp}L`,cod:dpCod,ref:0,att:0,est:'',atual:'',pedidoAtivo:true,hist:[],tipo:'Terceirizado',marca:'Terceirizada',fabricacao:'Interna',semPedido:false};
       D.push(x);
     }
-    x.produto='Dorum Peracid Oxi';x.ap='50';x.item='Dorum Peracid Oxi 50L';x.cod='001096';x.tipo='Terceirizado';x.terceiroPedido=true;x.nomeRelatorio='DORUM PERACID OXI 50KG';
+    x.linha='ANVISA';x.produto='Dorum Peracid Oxi';x.ap=dpAp;x.item=`Dorum Peracid Oxi ${dpAp}L`;if(dpCod)x.cod=dpCod;x.tipo='Terceirizado';x.terceiroPedido=true;x.nomeRelatorio=`DORUM PERACID OXI ${dpAp}KG`;
     return x;
   }
-  const perolaMap={'20438':['PEROLA ULTRA','1'],'20439':['PEROLA ULTRA','5'],'20440':['PEROLA ULTRA','20'],'20441':['PEROLA GREEN','1'],'20442':['PEROLA GREEN','5'],'20443':['PEROLA GREEN','20']};
+  const perolaMap={'20438':['PEROLA ULTRA','1','20438'],'20439':['PEROLA ULTRA','5','20439'],'20440':['PEROLA ULTRA','20','20440'],'2387':['PEROLA GREEN','1','002387'],'20441':['PEROLA GREEN','1','002387'],'2388':['PEROLA GREEN','5','002388'],'20442':['PEROLA GREEN','5','002388'],'20443':['PEROLA GREEN','20','20443']};
   let pMatch=perolaMap[v106Code(c)];
   if(!pMatch){
     const sNorm=norm(n||'');
     const sz=(sNorm.match(/\b(1|5|20)\s*L\b/)||[])[1];
-    if(sz&&sNorm.includes('PEROLA ULTRA'))pMatch=['PEROLA ULTRA',sz];
-    else if(sz&&sNorm.includes('PEROLA GREEN'))pMatch=['PEROLA GREEN',sz];
+    if(sz&&sNorm.includes('PEROLA ULTRA'))pMatch=['PEROLA ULTRA',sz,sz==='1'?'20438':sz==='5'?'20439':'20440'];
+    else if(sz&&sNorm.includes('PEROLA GREEN'))pMatch=['PEROLA GREEN',sz,sz==='1'?'002387':sz==='5'?'002388':'20443'];
   }
   if(pMatch){
-    const [pName,pAp]=pMatch;
-    const pCod=Object.keys(perolaMap).find(k=>perolaMap[k][0]===pName&&perolaMap[k][1]===pAp)||c;
-    let x=(D||[]).find(z=>v106Code(z.cod)===pCod||(norm(z.produto)===pName&&Number(apInfo(z.ap||z.item||'').liters)===Number(pAp)&&apInfo(z.ap||z.item||'').kind==='L'));
+    const [pName,pAp,pDefaultCod]=pMatch;
+    const pCod=String(c||'').trim()||pDefaultCod;
+    let x=(D||[]).find(z=>norm(z.produto)===pName&&Number(apInfo(z.ap||z.item||'').liters)===Number(pAp)&&apInfo(z.ap||z.item||'').kind==='L')||(D||[]).find(z=>v106Code(z.cod)===v106Code(pCod));
     if(!x){
       x={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:pName,ap:pAp,item:`${pName} ${pAp}L`,cod:pCod,ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna'};
       D.push(x);

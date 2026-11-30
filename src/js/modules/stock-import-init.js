@@ -240,8 +240,60 @@ async function restoreBackup(file){
   try{renderBombonas()}catch(e){console.error('Bombonas',e)}
   try{renderProduction()}catch(e){console.error('Produção',e)}alert('Backup restaurado com sucesso. As regras atuais foram aplicadas.')
 }
-async function linesPDF(file){if(!window.pdfjsLib)throw Error('Leitor PDF não carregou. Verifique a internet.');let pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];for(let p=1;p<=pdf.numPages;p++){let pg=await pdf.getPage(p),c=await pg.getTextContent(),it=c.items.map(i=>({t:i.str,x:i.transform[4],y:i.transform[5]})).sort((a,b)=>Math.abs(b.y-a.y)>2?b.y-a.y:a.x-b.x),y=null,line=[];for(let z of it){if(y===null||Math.abs(z.y-y)<=2){line.push(z);if(y===null)y=z.y}else{line.sort((a,b)=>a.x-b.x);out.push(line.map(v=>v.t).join(' ').replace(/\s+/g,' ').trim());line=[z];y=z.y}}if(line.length){line.sort((a,b)=>a.x-b.x);out.push(line.map(v=>v.t).join(' ').replace(/\s+/g,' ').trim())}}return out}
-function parse(ls){let A=[],c=null;const fin=()=>{if(c&&c.s.length)A.push(c)};for(let l of ls){let m=l.match(/Material:\s*([0-9]+)\s+(.+)/i);if(m){fin();c={cod:m[1].trim(),nome:m[2].trim(),s:[]};continue}if(!c)continue;let o=l.match(/^\s*\d{6}\s+\d{2}\/\d{2}\/\d{2}\s+(-?[\d.]+,\d+)\s+(-?[\d.]+,\d{6})\b/);if(o){let v=Number(o[2].replace(/\./g,'').replace(',','.'));if(Number.isFinite(v))c.s.push(v)}}fin();return A.map(r=>{let neg=r.s.filter(x=>x<0);r.est=Math.min(...r.s);return r})}
+async function linesPDF(file){
+  if(!window.pdfjsLib)throw Error('Leitor PDF não carregou. Verifique a internet.');
+  let pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    let pg=await pdf.getPage(p),c=await pg.getTextContent();
+    let it=(c.items||[]).map(i=>({t:String(i.str||''),x:Number(i.transform?.[4]||0),y:Number(i.transform?.[5]||0)})).filter(i=>i.t.trim().length>0);
+    it.sort((a,b)=>b.y-a.y);
+    let groups=[];
+    for(let z of it){
+      let g=groups.find(row=>Math.abs(row.y-z.y)<=2.5);
+      if(g){g.items.push(z);}else{groups.push({y:z.y,items:[z]});}
+    }
+    groups.sort((a,b)=>b.y-a.y);
+    for(let g of groups){
+      g.items.sort((a,b)=>a.x-b.x);
+      let txt=g.items.map(v=>v.t).join(' ').replace(/\s+/g,' ').trim();
+      if(txt)out.push(txt);
+    }
+  }
+  return out;
+}
+function parse(ls){
+  let map=new Map(),order=[],c=null;
+  const pushCurrent=()=>{
+    if(!c||!c.s.length)return;
+    let k=`${c.cod}|${norm(c.nome)}`;
+    if(map.has(k)){
+      map.get(k).s.push(...c.s);
+    }else{
+      let entry={cod:c.cod,nome:c.nome,s:[...c.s]};
+      map.set(k,entry);
+      order.push(entry);
+    }
+  };
+  for(let i=0;i<ls.length;i++){
+    let l=String(ls[i]||'').trim();
+    let m=l.match(/Material:\s*([0-9]+)\s*[-–—]?\s*(.+)/i);
+    if(m){
+      pushCurrent();
+      let cleanNome=m[2].replace(/\s+(?:Unid\.?|Un\.?|UM|Página|Pag\.?)\s*:.*$/i,'').trim();
+      c={cod:m[1].trim(),nome:cleanNome,s:[]};
+      continue;
+    }
+    if(!c)continue;
+    let o=l.match(/^\s*\d{3,9}\s+\d{2}\/\d{2}\/\d{2,4}\s+(-?[\d.]+,\d+)\s+(-?[\d.]+,\d{1,6})\b/) ||
+          l.match(/\b\d{3,9}\s+\d{2}\/\d{2}\/\d{2,4}\s+(-?[\d.]+,\d+)\s+(-?[\d.]+,\d{1,6})\b/);
+    if(o){
+      let v=Number(o[2].replace(/\./g,'').replace(',','.'));
+      if(Number.isFinite(v))c.s.push(v);
+    }
+  }
+  pushCurrent();
+  return order.map(r=>{r.est=Math.min(...r.s);return r;});
+}
 function key(n){return norm(n)
 .replace(/\bMAMI IODO 10000\b/,'MAMI IODO')
 .replace(/\bIODO BLOCK 10000\b/,'IODO BLOCK')

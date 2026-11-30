@@ -471,6 +471,61 @@ function v106MergeAliases(){
     OPS.amostrasVinculadasOrdenadasV114=true;
   }catch(e){console.error('V114 samples & sort',e)}
 
+  // V115: Vinculo de 000024 DORUM PRE FORTY 20L (-50) e 000025 DORUM PRE FORTY 50L (-36) ao Pré Forty
+  try{
+    const PRE_FORTY_RULES=[
+      {ap:'20',cod:'000024',report:'DORUM PRE FORTY 20L',stock:-50},
+      {ap:'50',cod:'000025',report:'DORUM PRE FORTY 50L',stock:-36}
+    ];
+    PRE_FORTY_RULES.forEach(rule=>{
+      let target=(D||[]).find(z=>norm(z.produto)===norm('Pré Forty')&&Number(apInfo(z.ap||z.item||'').liters)===Number(rule.ap)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!target){
+        target={linha:'MAPA VETERINÁRIO',produto:'Pré Forty',ap:rule.ap,item:`Pré Forty ${rule.ap}L`,cod:rule.cod,ref:0,att:0,est:rule.stock,atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
+        D.push(target);
+      }
+      // Remover eventuais duplicatas criadas como "DORUM PRE FORTY"
+      for(let i=D.length-1;i>=0;i--){
+        const z=D[i];
+        if(z===target||!z)continue;
+        const sameCode=String(z.cod||'').trim()===rule.cod;
+        const sameAlias=/DORUM\s+PRE\s+FORTY/i.test(norm(z.produto||z.item||''))&&Number(apInfo(z.ap||z.item||'').liters)===Number(rule.ap);
+        if(sameCode||sameAlias){
+          if(N(z.est)!==null){target.est=z.est;if(z.atual)target.atual=z.atual;}
+          if(Array.isArray(z.hist)&&z.hist.length)target.hist=[...(target.hist||[]),...z.hist];
+          D.splice(i,1);
+        }
+      }
+      if(Array.isArray(R)&&R.length){
+        const rIdx=R.findIndex(r=>String(r.cod||'').trim()===rule.cod||(/PRE\s+FORTY/i.test(norm(r.nome||''))&&Number(apInfo(r.nome||'').liters)===Number(rule.ap)));
+        if(rIdx>=0){
+          const rev=R[rIdx];
+          if(rev.est!==undefined&&rev.est!==null&&rev.est!==''){target.est=rev.est;target.atual=now;}
+          R.splice(rIdx,1);
+        }
+      }
+      target.linha='MAPA VETERINÁRIO';
+      target.produto='Pré Forty';
+      target.ap=rule.ap;
+      target.item=`Pré Forty ${rule.ap}L`;
+      target.cod=rule.cod;
+      target.tipo='Terceirizado';
+      target.terceiroPedido=true;
+      target.marca='Terceirizada';
+      target.fabricacao='Interna';
+      target.nomeRelatorio=rule.report;
+      if(!OPS.preFortyVinculadoV115){
+        if(N(target.est)===null)target.est=rule.stock;
+        target.atual=target.atual||now;
+        target.pedidoAtivo=true;
+        target.semPedido=false;
+        target.hist=target.hist||[];
+        target.hist.push({data:now,estoque:target.est,rel:`${rule.cod} — ${rule.report}`,evento:`Vinculado ${rule.report} ao cadastro Pré Forty ${rule.ap}L`});
+      }
+    });
+    OPS.preFortyVinculadoV115=true;
+    v114SortCatalog();
+  }catch(e){console.error('V115 Pre Forty merge',e)}
+
   try{save()}catch(e){console.error('V106 save',e)}
 }
 
@@ -776,7 +831,66 @@ find=function(c,n){
       return sx;
     }
   }
-  return v106FindPrev(c,n);
+  // Regra especifica e segura para 000024 / 000025 (DORUM PRE FORTY) sem colidir com cod 24 (Tec Cid 50L)
+  const rawCode=String(c||'').trim();
+  const repNorm=norm(n||'');
+  if(rawCode==='000024'||rawCode==='000025'||/PRE\s+FORTY/.test(repNorm)){
+    let pfAp=rawCode==='000024'?'20':rawCode==='000025'?'50':((repNorm.match(/\b(5|20|50|200)\s*L\b/)||[])[1]||'');
+    if(pfAp && (!/TEC\s+CID/.test(repNorm))){
+      let pfx=(D||[]).find(z=>norm(z.produto)===norm('Pré Forty')&&Number(apInfo(z.ap||z.item||'').liters)===Number(pfAp)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(pfx){
+        if(rawCode)pfx.cod=rawCode;
+        pfx.tipo='Terceirizado';pfx.terceiroPedido=true;pfx.nomeRelatorio=String(n||`DORUM PRE FORTY ${pfAp}L`).trim();
+        return pfx;
+      }
+    }
+  }
+  const hit=v106FindPrev(c,n);
+  if(hit)return hit;
+
+  // Fallback inteligente para outros produtos (Dorum / terceirizados / codigos com ou sem zeros a esquerda)
+  if(rawCode){
+    let stripC=v106Code(rawCode);
+    // Evita colisao de codigo antigo de 2 digitos (ex: 23, 24) com codigo 0000xx de outra familia
+    let byCode=(D||[]).find(z=>{
+      if(!z||!String(z.cod||'').trim()||v106Code(z.cod)!==stripC)return false;
+      if(rawCode.startsWith('0000')&&String(z.cod).trim().length<=2){
+        let pWords=norm(z.produto||'').split(' ').filter(w=>w.length>=3);
+        return pWords.some(w=>repNorm.includes(w));
+      }
+      return true;
+    });
+    if(byCode)return byCode;
+  }
+  if(repNorm && !/150\s*ML|\bAMOSTRA\b/.test(repNorm)){
+    const apParsed=apInfo(repNorm);
+    const cleanRep=repNorm
+      .replace(/\b(DORUM|BYOMASTY|ORDECLEAN|VETSELL|SUIFARMA|MARTINI|AMAMILK|PRIME|GLOBO\s+VAC)\b/g,' ')
+      .replace(/\b\d+\s*(L|KG|ML|GR)\b/g,' ')
+      .replace(/\bFILME\b/g,'FILM')
+      .replace(/\s+/g,' ')
+      .trim();
+    if(cleanRep.length>=4 && (apParsed.kind==='L'||apParsed.kind==='KG')){
+      let byBrandless=(D||[]).find(z=>{
+        if(!z||isSampleSku(z))return false;
+        const za=apInfo(z.ap||z.item||'');
+        const sameSize=(za.kind===apParsed.kind&&(za.liters===apParsed.liters&&za.kg===apParsed.kg)) ||
+                       (za.kind==='L'&&apParsed.kind==='KG'&&Number(za.liters)===Number(apParsed.kg));
+        if(!sameSize)return false;
+        const cleanProd=norm(z.produto||'')
+          .replace(/\b(DORUM|BYOMASTY|ORDECLEAN|VETSELL|SUIFARMA|MARTINI|AMAMILK|PRIME|GLOBO\s+VAC)\b/g,' ')
+          .replace(/\bFILME\b/g,'FILM')
+          .replace(/\s+/g,' ')
+          .trim();
+        return cleanProd===cleanRep;
+      });
+      if(byBrandless){
+        if(rawCode&&!String(byBrandless.cod||'').trim())byBrandless.cod=rawCode;
+        return byBrandless;
+      }
+    }
+  }
+  return null;
 };
 try{render();renderEngineering();}catch(e){console.error('V106 render',e)}
 })();

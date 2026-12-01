@@ -15,7 +15,63 @@
   <link rel="stylesheet" href="src/styles/main.css">
   <link rel="stylesheet" href="src/styles/patches.css">
 </head>
-<body>
+<body class="auth-locked">
+  <!-- Tela de Login Corporativa C-TEC (Exigida a cada acesso) -->
+  <div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authFormTitle">
+    <div class="auth-shell">
+      <div class="auth-brand-panel">
+        <div class="auth-brand-top">
+          <div class="auth-logo-card">
+            <img id="authBrandLogo" src="assets/logo-ctec.png" alt="Grupo C-TEC">
+          </div>
+          <span class="auth-env-pill">PCP VISUAL • S&amp;OP EM NUVEM</span>
+        </div>
+        <div class="auth-brand-mid">
+          <h1>Planejamento e Controle da Produção</h1>
+          <p>Plataforma integrada de estoques, PMP, programação semanal, engenharia e compras do <b>Grupo C-TEC</b>.</p>
+        </div>
+        <div class="auth-brand-features">
+          <div class="auth-feat"><span class="auth-feat-dot"></span><div><b>Sincronização Multi-Usuário Blindada</b><small>Mesclagem inteligente por batelada em tempo real, sem perda de dados.</small></div></div>
+          <div class="auth-feat"><span class="auth-feat-dot"></span><div><b>Controle de Acesso por Perfil</b><small>Permissões dedicadas para Administração e Operação (PMP / Semanal).</small></div></div>
+          <div class="auth-feat"><span class="auth-feat-dot"></span><div><b>Proteção de Dados na Nuvem</b><small>Autenticação obrigatória a cada abertura da página.</small></div></div>
+        </div>
+        <div class="auth-brand-foot">Grupo C-TEC • Ciência e Tecnologia</div>
+      </div>
+
+      <div class="auth-form-panel">
+        <div class="auth-form-head">
+          <span class="auth-lock-badge">ACESSO RESTRITO</span>
+          <h2 id="authFormTitle">Entrar no Sistema</h2>
+          <p>Informe seu usuário e senha para iniciar a sessão. Por segurança, as credenciais são solicitadas a cada acesso.</p>
+        </div>
+
+        <form id="authLoginForm" class="auth-form" autocomplete="off">
+          <label class="auth-label">
+            <span>Usuário</span>
+            <input id="authUserInput" type="text" name="pcp_user" placeholder="Ex.: TIAGO ou PCP2" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          </label>
+
+          <label class="auth-label">
+            <span>Senha</span>
+            <div class="auth-pass-wrap">
+              <input id="authPassInput" type="password" name="pcp_pass" placeholder="Digite sua senha" autocomplete="new-password" required>
+              <button type="button" id="authPassToggle" class="auth-pass-toggle" title="Mostrar ou ocultar senha" aria-label="Mostrar ou ocultar senha">Mostrar</button>
+            </div>
+          </label>
+
+          <div id="authErrorBox" class="auth-error-box" style="display:none"></div>
+
+          <button type="submit" id="authSubmitBtn" class="auth-submit-btn">Entrar no PCP Visual</button>
+        </form>
+
+        <div class="auth-form-foot">
+          <span>🔒 Sessão protegida via Supabase Auth</span>
+          <span>Login obrigatório ao abrir ou atualizar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Menu Lateral e Navegacao -->
   <aside>
     <div class="logo">
@@ -954,6 +1010,32 @@
     <button class="close" id="skuDlgClose">Fechar</button>
   </div>
   <div class="mb item-dlg-mb" id="skuDlgBody"></div>
+</dialog>
+
+  <!-- Modal Alterar Senha do Usuario Autenticado -->
+<dialog id="pwdChangeDlg" class="pwd-dlg">
+  <div class="mh item-dlg-mh">
+    <div class="item-dlg-title-wrap">
+      <b>Alterar Minha Senha</b>
+      <div class="item-dlg-badges"><span id="pwdUserBadge" class="cigam-pill">Usuário</span></div>
+    </div>
+    <button class="close" id="pwdDlgClose" type="button">Fechar</button>
+  </div>
+  <form id="pwdChangeForm" class="mb pwd-dlg-body" autocomplete="off">
+    <label class="auth-label">
+      <span>Nova senha (mínimo 6 caracteres)</span>
+      <input id="pwdNewInput" type="password" minlength="6" placeholder="Digite a nova senha" autocomplete="new-password" required>
+    </label>
+    <label class="auth-label">
+      <span>Confirmar nova senha</span>
+      <input id="pwdConfirmInput" type="password" minlength="6" placeholder="Repita a nova senha" autocomplete="new-password" required>
+    </label>
+    <div id="pwdMsgBox" class="auth-error-box" style="display:none"></div>
+    <div class="pwd-dlg-actions">
+      <button type="button" id="pwdCancelBtn" class="secondary">Cancelar</button>
+      <button type="submit" id="pwdSaveBtn" class="primary">Salvar nova senha</button>
+    </div>
+  </form>
 </dialog>
 
   <!-- ====================================================================

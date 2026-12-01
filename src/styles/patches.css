@@ -3863,3 +3863,415 @@ body:not(.print-week-share):not(.print-daily) .wrap>section.panel.active{display
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==========================================================================
+   V120 — Tela de Login Corporativa C-TEC, Barra de Sessao e Modal de Senha
+   ========================================================================== */
+body.auth-locked {
+  overflow: hidden !important;
+  background: #0b1120 !important;
+}
+body.auth-locked > aside,
+body.auth-locked > main {
+  display: none !important;
+}
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(215, 25, 32, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 86% 82%, rgba(37, 99, 235, 0.22) 0%, transparent 46%),
+    linear-gradient(135deg, #0b1120 0%, #111827 52%, #1e293b 100%);
+  overflow-y: auto;
+}
+.auth-overlay.auth-hidden {
+  display: none !important;
+}
+
+.auth-shell {
+  width: min(980px, 100%);
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.auth-brand-panel {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(215, 25, 32, 0.24) 0%, transparent 52%),
+    linear-gradient(160deg, #111318 0%, #1b1f27 55%, #0f172a 100%);
+  color: #f8fafc;
+  padding: 36px 36px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  border-right: 4px solid #d71920;
+}
+.auth-brand-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.auth-logo-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px 22px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-logo-card img {
+  height: 54px;
+  width: auto;
+  max-width: 240px;
+  object-fit: contain;
+  display: block;
+}
+.auth-env-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(215, 25, 32, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.auth-brand-mid h1 {
+  margin: 0 0 10px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 900;
+  color: #ffffff;
+}
+.auth-brand-mid p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+.auth-brand-features {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.auth-feat {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.auth-feat-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d71920;
+  box-shadow: 0 0 0 4px rgba(215, 25, 32, 0.28);
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+.auth-feat b {
+  display: block;
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+.auth-feat small {
+  display: block;
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+.auth-brand-foot {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.auth-form-panel {
+  background: #ffffff;
+  padding: 40px 38px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+}
+.auth-form-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-lock-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+}
+.auth-form-head h2 {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.auth-form-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.auth-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 !important;
+}
+.auth-label > span {
+  font-size: 12px;
+  font-weight: 800;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.auth-label input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 11px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #f8fafc;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.auth-label input:focus {
+  outline: none;
+  border-color: #d71920;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(215, 25, 32, 0.12);
+}
+.auth-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-pass-wrap input {
+  padding-right: 78px;
+}
+.auth-pass-toggle {
+  position: absolute;
+  right: 8px;
+  border: 0;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.auth-pass-toggle:hover {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.auth-error-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.auth-ok-box {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid #16a34a;
+  color: #166534;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.auth-submit-btn {
+  margin-top: 4px;
+  width: 100%;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d71920 0%, #b91c1c 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(215, 25, 32, 0.28);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+.auth-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(215, 25, 32, 0.36);
+}
+.auth-submit-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.auth-form-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+/* Barra superior de Nuvem & Sessao Autenticada */
+.cloud-sync-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #1e293b;
+  flex-wrap: wrap;
+}
+.cloud-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #eab308;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.cloud-text {
+  font-weight: 700;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.cloud-sep {
+  color: #cbd5e1;
+}
+.cloud-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+.cloud-user-chip.admin {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.cloud-user-chip.oper {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+}
+.cloud-user-chip b {
+  font-weight: 900;
+}
+.cloud-user-chip small {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.cloud-mini-btn {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  border-radius: 6px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  cursor: pointer;
+}
+.cloud-mini-btn:hover {
+  background: #f1f5f9 !important;
+}
+.cloud-mini-btn.danger {
+  border-color: #fecaca !important;
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+}
+.cloud-mini-btn.danger:hover {
+  background: #fee2e2 !important;
+}
+
+/* Modal Alterar Senha */
+.pwd-dlg {
+  width: min(440px, 94vw) !important;
+  border-radius: 16px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35) !important;
+}
+.pwd-dlg-body {
+  padding: 20px 22px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #ffffff;
+}
+.pwd-dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+@media (max-width: 820px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .auth-brand-panel {
+    border-right: 0;
+    border-bottom: 4px solid #d71920;
+    padding: 26px 24px;
+  }
+  .auth-brand-features {
+    display: none;
+  }
+  .auth-form-panel {
+    padding: 28px 24px;
+  }
+}

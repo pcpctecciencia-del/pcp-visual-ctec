@@ -38,29 +38,120 @@
 <section id=estoque class=panel><div class=hero><h2>Catálogo Completo de Estoque</h2><p>Base completa de produtos e apresentações. Mostra todos os SKUs cadastrados, incluindo itens sob demanda e aguardando saldo. Clique em qualquer linha para abrir os detalhes e o gráfico de evolução.</p></div><div class="cards dash-kpi-cards stock-summary"><div class="card dash-kpi-card kpi-all mini" data-sf=""><div class="dash-kpi-top"><small>TOTAL DE ITENS</small><span class="dash-kpi-badge neutral">Catálogo</span></div><b id=stockTotal>0</b><div class="dash-kpi-sub">Todos os SKUs cadastrados</div></div><div class="card dash-kpi-card kpi-normal mini" data-sf="COM_SALDO"><div class="dash-kpi-top"><small>COM ESTOQUE INFORMADO</small><span class="dash-kpi-badge ok" id="stockWithPct">Ativos</span></div><b id=stockWithValue>0</b><div class="dash-kpi-sub">Itens com leitura de saldo</div></div><div class="card dash-kpi-card kpi-critical mini" data-sf="CRÍTICO"><div class="dash-kpi-top"><small>CRÍTICOS</small><span class="dash-kpi-badge crit">Ruptura</span></div><b id=stockCritical>0</b><div class="dash-kpi-sub">Saldo negativo / urgente</div></div><div class="card dash-kpi-card kpi-attention mini" data-sf="ATENÇÃO"><div class="dash-kpi-top"><small>EM ATENÇÃO</small><span class="dash-kpi-badge alert">Prioridade</span></div><b id=stockAttention>0</b><div class="dash-kpi-sub">Estoque ≤ ponto de atenção</div></div><div class="card dash-kpi-card kpi-below mini" data-sf="SOB DEMANDA"><div class="dash-kpi-top"><small>SOB DEMANDA</small><span class="dash-kpi-badge neutral">0 / 0</span></div><b id=stockDemand>0</b><div class="dash-kpi-sub">Produzidos mediante pedido</div></div></div><div class="toolbar dash-toolbar"><input id=q2 placeholder="🔍 Buscar produto, item ou código CIGAM..."><select id=tipo2><option value="">Todos os tipos</option><option>Próprio</option><option>Terceirizado</option></select><select id=stockLine><option value="">Todas as linhas</option></select><select id=stockStatus><option value="">Todos os status</option><option>NORMAL</option><option>ABAIXO DA REFERÊNCIA</option><option>ATENÇÃO</option><option>CRÍTICO</option><option>AGUARDANDO ESTOQUE</option><option>SOB DEMANDA</option><option>SEM PEDIDO</option></select><span style="display:none"><input type=checkbox id=showDemand2><input type=checkbox id=showThirdClosed2></span><button id=csv2>Exportar CSV</button><button id=backup class=secondary>Backup JSON</button><label class="filelabel secondary">Restaurar Backup<input type=file id=restore accept=".json,application/json"></label></div><div class="tablewrap dash-tablewrap"><table class="dash-product-table"><thead><tr><th>Linha / Setor</th><th>Produto</th><th class="col-center">Apresentação</th><th>Tipo</th><th class="col-center">Código</th><th class="col-center">Referência</th><th class="col-center">Atenção</th><th class="col-center">Estoque</th><th class="col-center">Status</th><th>Última Atualização</th></tr></thead><tbody id=body2></tbody></table></div></section>
 
 <section id=pendencias class=panel>
-<div class=hero><h2>Pendências de Cadastro</h2><p>Itens que precisam de complemento no cadastro. Produtos 0/0 continuam tratados como sob demanda e não entram como erro de parâmetro.</p></div>
-<div class="cards pendingcards">
-  <div class=card><small>Total de pendências</small><b id=ptotal>0</b></div>
-  <div class=card><small>Sem código CIGAM</small><b id=pcod>0</b></div>
-  <div class=card><small>Parâmetro incompleto</small><b id=pparam>0</b></div>
-  <div class=card><small>Sem estoque atualizado</small><b id=pstock>0</b></div>
-</div>
-<div class=toolbar>
-  <input id=pq placeholder="Buscar produto, item ou código">
-  <select id=ptype>
-    <option value="">Todas as pendências</option>
-    <option value="SEM CÓDIGO">Sem código CIGAM</option>
-    <option value="PARÂMETRO">Parâmetro incompleto</option>
-    <option value="SEM ESTOQUE">Sem estoque atualizado</option>
-    <option value="REVISAR">Revisar última importação</option>
-  </select>
-  <button id=pcsv>Exportar pendências CSV</button>
-</div>
-<div class=pend-help>Ao clicar em um produto cadastrado, você abre os detalhes e pode ajustar Referência e Atenção. Itens de “Revisar” ainda não estão vinculados ao cadastro.</div>
-<div class=tablewrap style="margin-top:12px"><table>
-<thead><tr><th>Linha</th><th>Item</th><th>Código</th><th>Estoque</th><th>Pendência</th><th>Atualização</th></tr></thead>
-<tbody id=pbody></tbody>
-</table></div>
+  <div class="hero pend-hero">
+    <div class="imp-hero-top">
+      <div>
+        <h2>Pendências de Cadastro</h2>
+        <p>Diagnóstico automático de itens que precisam de complemento cadastral. Produtos <b>0 / 0</b> são tratados como <b>sob demanda</b> e não entram como erro de parâmetro. Clique em qualquer cartão, setor ou item para filtrar e corrigir.</p>
+      </div>
+      <div id=pendHealthMeta class="imp-last-meta">Analisando integridade do catálogo...</div>
+    </div>
+  </div>
+
+  <div class="cards pend-kpi-cards">
+    <div class="card dash-kpi-card kpi-total" data-pf="">
+      <div class="dash-kpi-top"><small>Total de pendências</small><span id=ptotalPct class="dash-kpi-badge">100%</span></div>
+      <b id=ptotal>0</b>
+      <div class="dash-kpi-bar"><span id=ptotalBar style="width:100%"></span></div>
+      <span class="dash-kpi-sub">Itens com alguma pendência ativa</span>
+    </div>
+    <div class="card dash-kpi-card kpi-below" data-pf="SEM CÓDIGO">
+      <div class="dash-kpi-top"><small>Sem código CIGAM</small><span id=pcodPct class="dash-kpi-badge warn">0%</span></div>
+      <b id=pcod>0</b>
+      <div class="dash-kpi-bar"><span id=pcodBar style="width:0%"></span></div>
+      <span class="dash-kpi-sub">Aguardando código oficial do ERP</span>
+    </div>
+    <div class="card dash-kpi-card kpi-crit" data-pf="PARÂMETRO">
+      <div class="dash-kpi-top"><small>Parâmetro incompleto</small><span id=pparamPct class="dash-kpi-badge bad">0%</span></div>
+      <b id=pparam>0</b>
+      <div class="dash-kpi-bar"><span id=pparamBar style="width:0%"></span></div>
+      <span class="dash-kpi-sub">Referência ou Atenção em branco</span>
+    </div>
+    <div class="card dash-kpi-card kpi-terc" data-pf="SEM ESTOQUE">
+      <div class="dash-kpi-top"><small>Sem estoque atualizado</small><span id=pstockPct class="dash-kpi-badge">0%</span></div>
+      <b id=pstock>0</b>
+      <div class="dash-kpi-bar"><span id=pstockBar style="width:0%"></span></div>
+      <span class="dash-kpi-sub">Com código mas sem leitura de saldo</span>
+    </div>
+    <div class="card dash-kpi-card kpi-att" data-pf="REVISAR">
+      <div class="dash-kpi-top"><small>Revisar importação</small><span id=prevBadge class="dash-kpi-badge good">Em dia</span></div>
+      <b id=prev>0</b>
+      <div class="dash-kpi-bar"><span id=prevBar style="width:0%"></span></div>
+      <span class="dash-kpi-sub">Itens do último PDF sem vínculo</span>
+    </div>
+  </div>
+
+  <div class="insight-grid pend-insights">
+    <div class="viz-panel">
+      <div class="viz-head"><div><h3>Pendências por Linha / Setor</h3><p>Clique em um setor para filtrar a tabela abaixo imediatamente.</p></div><span class="viz-tag">Clique para filtrar</span></div>
+      <div id=pendSectorChart></div>
+    </div>
+    <div class="viz-panel">
+      <div class="viz-head"><div><h3>Guia Rápido — Como Resolver Cada Pendência</h3><p>Entenda o significado de cada etiqueta e qual ação executar.</p></div><span class="viz-tag">Didático</span></div>
+      <div class="pend-guide-list">
+        <div class="pend-guide-item" data-pf-guide="PARÂMETRO">
+          <span class="pend-pill param">PARÂMETRO</span>
+          <div><b>Referência ou Ponto de Atenção em branco</b><small>Clique em <b>Corrigir</b> na linha para informar as metas (use 0 / 0 para sob demanda).</small></div>
+        </div>
+        <div class="pend-guide-item" data-pf-guide="SEM CÓDIGO">
+          <span class="pend-pill cod">SEM CÓDIGO</span>
+          <div><b>SKU ainda sem código CIGAM vinculado</b><small>É preenchido automaticamente quando o item aparece em um PDF importado do CIGAM.</small></div>
+        </div>
+        <div class="pend-guide-item" data-pf-guide="SEM ESTOQUE">
+          <span class="pend-pill stock">SEM ESTOQUE</span>
+          <div><b>Possui código CIGAM, mas sem saldo lido</b><small>Importe o relatório CIGAM atualizado ou faça um ajuste manual na ficha do item.</small></div>
+        </div>
+        <div class="pend-guide-item" data-pf-guide="REVISAR">
+          <span class="pend-pill rev">REVISAR</span>
+          <div><b>Item novo detectado no último PDF</b><small>Não encontrou produto correspondente; revise o nome/código para vincular ao catálogo.</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-toolbar pend-toolbar">
+    <div class="dash-toolbar-row">
+      <div class="dash-search-wrap"><input id=pq type=search placeholder="🔍 Buscar produto, item, setor ou código CIGAM..."></div>
+      <select id=pline><option value="">Todas as linhas</option></select>
+      <select id=ptype>
+        <option value="">Todas as pendências</option>
+        <option value="SEM CÓDIGO">Sem código CIGAM</option>
+        <option value="PARÂMETRO">Parâmetro incompleto</option>
+        <option value="SEM ESTOQUE">Sem estoque atualizado</option>
+        <option value="REVISAR">Revisar última importação</option>
+      </select>
+      <select id=pkind>
+        <option value="">Todos os tipos</option>
+        <option value="Próprio">Próprio</option>
+        <option value="Terceirizado">Terceirizado</option>
+      </select>
+      <button id=pClear type=button class=secondary style="display:none">Limpar filtros</button>
+      <button id=pcsv type=button class=primary>Exportar CSV</button>
+    </div>
+    <div class="dash-toolbar-row dash-toolbar-sub">
+      <span id=pendCountInfo class="pend-count-info">Exibindo 0 pendências</span>
+      <span id=pendActiveChip class="active-filter-chip" style="display:none"></span>
+    </div>
+  </div>
+
+  <div class="tablewrap dash-table-wrap pend-table-wrap">
+    <table class="dash-product-table pend-table">
+      <thead>
+        <tr>
+          <th>Linha / Setor</th>
+          <th>Produto / SKU</th>
+          <th class="col-center">Apres.</th>
+          <th class="col-center">Cód. CIGAM</th>
+          <th class="col-center">Ref. / Atenção</th>
+          <th class="col-center">Estoque</th>
+          <th class="col-center">Pendência(s)</th>
+          <th>Atualização</th>
+          <th class="col-center">Ação</th>
+        </tr>
+      </thead>
+      <tbody id=pbody></tbody>
+    </table>
+  </div>
 </section>
 
 <section id=mps class=panel><div class=hero><h2>PMP — Plano Mestre de Produção</h2><p>Base mensal editável do PCP. Informe quanto pretende produzir de cada apresentação no mês e acompanhe o que já foi transformado em bateladas.</p></div><div class=mps-tabs><button class=active data-mpsview=necessidades>Plano Mestre Mensal</button><button data-mpsview=bateladas>Programação de Bateladas</button></div><div id=mps_necessidades class="mpsview active"><div class=pmp-toolbar-main><label>Mês do PMP<input id=pmpMonth type=month></label><input id=mpsQ placeholder="Filtrar por nome do produto, apresentação ou código"><select id=mpsLinha><option value="">Todos os setores</option></select><select id=mpsNeedFilter><option value="">Todos os itens</option><option value="COM PLANO">Somente com plano</option><option value="A PROGRAMAR">Somente a programar</option></select><button id=pmpCopyPrev class=secondary>Copiar mês anterior</button></div><div class=pmp-month-kpis><div class=mini><small>Itens com plano</small><b id=mpsNeedCount>0</b></div><div class=mini><small>Unidades planejadas</small><b id=mpsMtoTotal>0</b></div><div class=mini><small>Unidades em bateladas</small><b id=mpsMtsTotal>0</b></div><div class=mini><small>Saldo a programar</small><b id=mpsBatchCount>0</b></div></div><div class=mps-help>O PMP mensal é a sua base de decisão. Digite a quantidade desejada por apresentação. As bateladas do mesmo mês são descontadas automaticamente e o sistema mostra o <b>saldo a programar</b>.</div><div class=toolbar><button id=mpsCsv>Exportar PMP mensal CSV</button></div><div class=tablewrap><table><thead><tr><th>Setor</th><th>Produto</th><th>Apresentação</th><th>Código</th><th>Estoque atual</th><th>Plano mensal (un.)</th><th>Já programado (un.)</th><th>Saldo a programar</th><th>Observação</th></tr></thead><tbody id=mpsBody></tbody></table></div></div><div id=mps_bateladas class=mpsview><div class=mps-help>Criação simplificada: escolha produto, data, tanque e quantidades. A lista é separada por setor e a batelada lançada mais recentemente fica no topo.</div><div class=toolbar><button id=newBatch class=primary>+ Nova batelada</button><input id=batchNameFilter class=batch-filter-name placeholder="Filtrar por nome do produto"><select id=batchSectorFilter><option value="">Todos os setores</option></select><select id=batchStatusFilter><option value="">Todas as situações</option><option>Rascunho</option><option>Programada</option><option>Em produção</option><option>Finalizada</option></select></div><div class=notice>Se uma batelada antiga estiver em outro arquivo/versão do PCP Visual, use <b>Restaurar Backup</b> na aba Estoque. Esta versão também tenta migrar automaticamente chaves antigas do PMP salvas no mesmo navegador.</div><div id=batchList></div></div></section>

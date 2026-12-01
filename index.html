@@ -590,10 +590,108 @@
 <div class=viz-panel style="margin-bottom:14px"><div class=viz-head><div><h3>Rastreabilidade Operacional — Bateladas Finalizadas no PCP Visual</h3><p>Indicadores calculados automaticamente a partir das bateladas apontadas/finalizadas dentro da Programação Semanal.</p></div><span class=viz-tag>Automático • Bateladas</span></div><div class=toolbar><label>Ano das bateladas <select id=prodYear></select></label><span class=compact-note>Estes dados refletem o apontamento operacional de chão de fábrica registrado nas bateladas do sistema.</span></div><div class="op-mini-grid" style="margin-top:10px"><div class=op-mini><small>Produção apontada no ano</small><b id=prodYearKg>0 kg</b></div><div class=op-mini><small>Bateladas finalizadas</small><b id=prodBatchCount>0</b></div><div class=op-mini><small>Meses com apontamento</small><b id=prodActiveMonths>0</b></div><div class=op-mini><small>Média por mês ativo</small><b id=prodAvgMonth>0 kg</b></div><div class=op-mini><small>Bombonas consumidas</small><b id=prodBombTotal>0</b></div><div class=op-mini><small>Caixas 5L consumidas</small><b id=prodBoxTotal>0</b></div></div><div class="viz-panel" style="margin-top:14px"><div class=viz-head><div><h3 id="opBatchChartTitle">Volume apontado mês a mês (Bateladas)</h3><p>Peso operacional efetivo das bateladas concluídas em cada mês.</p></div><span class=viz-tag>Histórico interno</span></div><div id=prodChart class=production-months></div></div><div class=tablewrap style="margin-top:14px"><table><thead><tr><th>Mês</th><th>Volume Total (kg)</th><th>Bateladas</th><th>MTO (kg)</th><th>MTS (kg)</th><th>Bombonas 5L</th><th>Caixas 5L</th><th>Bombonas 20L</th><th>Bombonas 50L</th><th>Bombonas 200L</th></tr></thead><tbody id=prodBody></tbody><tfoot id=prodFoot></tfoot></table></div></div>
 </section>
 
-<section id=importacoes class=panel><div class=hero><h2>Importações CIGAM</h2><p>Selecione o PDF Relação de Pedido/Material. Cada importação fica registrada.</p></div>
-<div class="box dashbox"><h3>Importar novo relatório</h3><div class=notice>O PDF é processado no navegador. Esta versão precisa de internet para carregar o leitor PDF.js, mas não envia o seu PDF para um servidor.</div><label class="filelabel primary">Selecionar PDF CIGAM<input type=file id=pdf accept="application/pdf"></label> <span id=msg class=muted></span></div>
-<div class=cards><div class=card><small>Relatórios importados</small><b id=rc>0</b></div><div class=card><small>Atualizados na última</small><b id=lu>0</b></div><div class=card><small>Revisar na última</small><b id=lr>0</b></div><div class=card><small>Ignorados na última</small><b id=li>0</b></div><div class=card><small>Terceirizados encerrados</small><b id=lt>0</b></div></div>
-<div class=box><h3>Histórico de importações</h3><div id=hlist class=muted>Nenhum relatório importado ainda.</div></div><div id=rbox class=box style="display:none"><h3>Itens novos / revisar</h3><div id=rlist></div></div><div id=ibox class=box style="display:none"><h3>Itens ignorados</h3><div id=ilist></div></div></section>
+<section id=importacoes class=panel>
+<div class="hero imp-hero">
+  <div class="imp-hero-top">
+    <div>
+      <h2>Importações CIGAM</h2>
+      <p>Central de leitura do relatório <b>Relação de Pedido/Material (PDF)</b>. Atualiza estoques, pedidos terceirizados e pendências automaticamente.</p>
+    </div>
+    <div id=impLastMeta class="imp-last-meta">Nenhum relatório importado ainda</div>
+  </div>
+</div>
+
+<div class="imp-upload-grid">
+  <div id=impDropzone class="imp-upload-card">
+    <div class="imp-upload-head">
+      <div class="imp-upload-icon">PDF</div>
+      <div>
+        <h3>Importar novo relatório CIGAM</h3>
+        <p>Selecione o arquivo PDF ou arraste e solte diretamente nesta área.</p>
+      </div>
+    </div>
+    <div class="imp-upload-actions">
+      <label class="filelabel primary imp-upload-btn">Selecionar PDF CIGAM<input type=file id=pdf accept="application/pdf"></label>
+      <span id=msg class="imp-status-msg"></span>
+    </div>
+    <div class="imp-privacy-note">Processamento 100% local no navegador via PDF.js — o arquivo PDF não é enviado para servidores externos.</div>
+  </div>
+
+  <div class="imp-guide-card">
+    <div class="imp-guide-title">Fluxo de atualização em 3 passos</div>
+    <div class="imp-steps">
+      <div class="imp-step"><span class="imp-step-num">1</span><div><b>Gere o PDF no CIGAM</b><small>Relatório <i>Relação de Pedido/Material</i> com posição atual.</small></div></div>
+      <div class="imp-step"><span class="imp-step-num">2</span><div><b>Importe o arquivo aqui</b><small>Os códigos e saldos são conciliados automaticamente com o cadastro.</small></div></div>
+      <div class="imp-step"><span class="imp-step-num">3</span><div><b>Painel e nuvem atualizados</b><small>Dashboard, Estoque, Terceirizados e Pendências refletem a nova leitura.</small></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="cards imp-kpi-cards">
+  <div class="card dash-kpi-card kpi-total">
+    <div class="dash-kpi-top"><small>Relatórios importados</small><span class="dash-kpi-badge">Histórico</span></div>
+    <b id=rc>0</b>
+    <span id=rcSub class="dash-kpi-sub">Total acumulado no sistema</span>
+  </div>
+  <div class="card dash-kpi-card kpi-normal">
+    <div class="dash-kpi-top"><small>Atualizados na última</small><span id=luPct class="dash-kpi-badge good">0%</span></div>
+    <b id=lu>0</b>
+    <div class="dash-kpi-bar"><span id=luBar style="width:0%"></span></div>
+    <span id=luSub class="dash-kpi-sub">Itens conciliados com sucesso</span>
+  </div>
+  <div class="card dash-kpi-card kpi-att" id=impCardRev>
+    <div class="dash-kpi-top"><small>Revisar na última</small><span id=lrBadge class="dash-kpi-badge good">Em dia</span></div>
+    <b id=lr>0</b>
+    <span class="dash-kpi-sub">Códigos sem vínculo automático</span>
+  </div>
+  <div class="card dash-kpi-card kpi-below">
+    <div class="dash-kpi-top"><small>Ignorados na última</small><span class="dash-kpi-badge">Regra</span></div>
+    <b id=li>0</b>
+    <span class="dash-kpi-sub">Acessórios e itens fora de produção</span>
+  </div>
+  <div class="card dash-kpi-card kpi-terc">
+    <div class="dash-kpi-top"><small>Terceirizados encerrados</small><span class="dash-kpi-badge">Terceiros</span></div>
+    <b id=lt>0</b>
+    <span class="dash-kpi-sub">Pedidos concluídos / removidos do PDF</span>
+  </div>
+</div>
+
+<div id=rbox class="box imp-alert-box imp-alert-warn" style="display:none">
+  <div class="imp-section-head">
+    <div>
+      <h3>Itens novos / revisar</h3>
+      <p>Estes códigos apareceram no último PDF mas ainda não possuem vínculo automático no cadastro.</p>
+    </div>
+    <span id=rCountBadge class="imp-count-pill warn">0 itens</span>
+  </div>
+  <div id=rlist></div>
+</div>
+
+<div id=ibox class="box imp-alert-box imp-alert-muted" style="display:none">
+  <div class="imp-section-head">
+    <div>
+      <h3>Itens ignorados na última importação</h3>
+      <p>Acessórios, aplicadores ou itens de revenda filtrados automaticamente pelas regras do sistema.</p>
+    </div>
+    <span id=iCountBadge class="imp-count-pill neutral">0 itens</span>
+  </div>
+  <div id=ilist></div>
+</div>
+
+<div class="box imp-history-panel">
+  <div class="imp-section-head">
+    <div>
+      <h3>Histórico de importações</h3>
+      <p>Exibindo somente os <b>20 relatórios mais recentes</b> para manter a navegação rápida e organizada.</p>
+    </div>
+    <div class="imp-history-controls">
+      <input id=impHistQ type=search placeholder="Filtrar nos últimos 20 (arquivo ou data)..." aria-label="Filtrar histórico de importações">
+      <span id=impHistBadge class="imp-count-pill info">Últimos 20</span>
+    </div>
+  </div>
+  <div id=hlist class=muted>Nenhum relatório importado ainda.</div>
+</div>
+</section>
 
 </div></main><dialog id=batchDlg class=batch-dialog><div class=mh><button class=close id=batchClose>Fechar</button><b id=batchTitle>Nova batelada</b></div><div class=mb>
 <p class=batch-create-help><b>O peso desta batelada é sempre escolhido por você.</b> O padrão do produto/tanque é apenas uma referência visual e nunca substitui o valor informado aqui. Ex.: se hoje serão feitos 2.850 kg, informe 2.850 kg e o sistema usará exatamente esse valor.</p>

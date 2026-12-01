@@ -2551,3 +2551,405 @@ body:not(.print-week-share):not(.print-daily) .wrap>section.panel.active{display
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==========================================================================
+   V117 — Aba Importacoes CIGAM: Layout Executivo, Didatico e Ultimos 20 Relatorios
+   ========================================================================== */
+#importacoes .imp-hero {
+  padding: 20px 24px !important;
+  margin-bottom: 16px !important;
+}
+#importacoes .imp-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+#importacoes .imp-hero-top h2 {
+  margin: 0 0 4px !important;
+}
+#importacoes .imp-hero-top p {
+  margin: 0 !important;
+  opacity: 0.9;
+}
+#importacoes .imp-last-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 250px;
+}
+#importacoes .imp-meta-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+  flex-shrink: 0;
+}
+#importacoes .imp-last-meta small {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+#importacoes .imp-last-meta b {
+  display: block;
+  font-size: 13.5px;
+  color: #ffffff;
+  font-weight: 800;
+  margin: 1px 0;
+}
+#importacoes .imp-last-meta span {
+  display: block;
+  font-size: 11.5px;
+  color: #e2e8f0;
+}
+
+#importacoes .imp-upload-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+#importacoes .imp-upload-card {
+  background: #ffffff;
+  border: 2px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+#importacoes .imp-upload-card:hover,
+#importacoes .imp-upload-card.is-dragover {
+  border-color: #d71920;
+  background: #fffafb;
+  box-shadow: 0 8px 22px rgba(215, 25, 32, 0.08);
+}
+#importacoes .imp-upload-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#importacoes .imp-upload-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d71920 0%, #991b1b 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(215, 25, 32, 0.22);
+}
+#importacoes .imp-upload-head h3 {
+  margin: 0 0 3px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+#importacoes .imp-upload-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+#importacoes .imp-upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#importacoes .imp-upload-btn {
+  padding: 10px 18px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(215, 25, 32, 0.22);
+}
+#importacoes .imp-status-msg {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+#importacoes .imp-status-msg:not(:empty) {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+#importacoes .imp-privacy-note {
+  font-size: 11.5px;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+
+#importacoes .imp-guide-card {
+  background: #ffffff;
+  border: 1px solid #dce2ea;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+#importacoes .imp-guide-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #334155;
+}
+#importacoes .imp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#importacoes .imp-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+#importacoes .imp-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+#importacoes .imp-step b {
+  display: block;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+#importacoes .imp-step small {
+  display: block;
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+#importacoes .imp-kpi-cards {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin-bottom: 16px !important;
+}
+#importacoes .imp-kpi-cards .dash-kpi-card {
+  cursor: default !important;
+}
+#importacoes .imp-kpi-cards .dash-kpi-card.kpi-terc::before {
+  background: #7c3aed;
+}
+
+#importacoes .imp-history-panel,
+#importacoes .imp-alert-box {
+  background: #ffffff !important;
+  border: 1px solid #dce2ea !important;
+  border-radius: 16px !important;
+  padding: 18px 20px !important;
+  margin-bottom: 16px !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+}
+#importacoes .imp-alert-warn {
+  border-left: 5px solid #d97706 !important;
+  background: #fffbeb !important;
+}
+#importacoes .imp-alert-muted {
+  border-left: 5px solid #64748b !important;
+}
+#importacoes .imp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+#importacoes .imp-section-head h3 {
+  margin: 0 0 2px !important;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+#importacoes .imp-section-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+#importacoes .imp-history-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#importacoes .imp-history-controls input {
+  min-width: 240px;
+  padding: 7px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 12.5px;
+  background: #f8fafc;
+}
+#importacoes .imp-history-controls input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+#importacoes .imp-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+#importacoes .imp-count-pill.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+#importacoes .imp-count-pill.warn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+#importacoes .imp-count-pill.neutral { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+#importacoes .imp-table-wrap,
+#importacoes .imp-subtable-wrap {
+  box-shadow: none !important;
+  border-radius: 12px !important;
+}
+#importacoes .imp-hist-table tbody tr.imp-row-latest {
+  background: #f0fdf4 !important;
+}
+#importacoes .imp-hist-table tbody tr.imp-row-latest td:first-child {
+  box-shadow: inset 4px 0 0 #16a34a;
+}
+#importacoes .imp-seq {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #64748b;
+}
+#importacoes .imp-file-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#importacoes .imp-file-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+#importacoes .imp-file-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#importacoes .imp-file-name b {
+  font-size: 13px;
+  color: #0f172a;
+}
+#importacoes .imp-latest-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+#importacoes .imp-file-sub {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 1px;
+}
+#importacoes .imp-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#importacoes .imp-metric-pill.good { background: #dcfce7; color: #166534; }
+#importacoes .imp-metric-pill.bad { background: #fee2e2; color: #991b1b; }
+#importacoes .imp-metric-pill.info { background: #e0f2fe; color: #075985; }
+#importacoes .imp-metric-pill.purple { background: #ede9fe; color: #5b21b6; }
+#importacoes .imp-metric-pill.neutral { background: #f1f5f9; color: #1e293b; }
+#importacoes .imp-metric-pill.muted { background: #f8fafc; color: #94a3b8; font-weight: 600; }
+
+#importacoes .imp-hist-foot {
+  margin-top: 12px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+  text-align: center;
+}
+#importacoes .imp-empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+}
+
+@media (max-width: 1100px) {
+  #importacoes .imp-upload-grid {
+    grid-template-columns: 1fr;
+  }
+  #importacoes .imp-kpi-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 640px) {
+  #importacoes .imp-kpi-cards {
+    grid-template-columns: 1fr !important;
+  }
+  #importacoes .imp-history-controls input {
+    min-width: 0;
+    width: 100%;
+  }
+}

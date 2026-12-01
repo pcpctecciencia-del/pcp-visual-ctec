@@ -218,7 +218,95 @@ function openItem(item){
 }
 
 function saveParams(){let x=D.find(z=>z.item===editingItem);if(!x)return;let r=$('mRef').value.trim(),a=$('mAtt').value.trim();x.ref=r===''?'':Number(r);x.att=a===''?'':Number(a);x.tipo=$('mTipo').value||'Próprio';if(!isThird(x))x.semPedido=false;save();render();openItem(x.item)}
-function rh(){let last=H.at(-1);$('rc').textContent=H.length;$('lu').textContent=last?.upd||0;$('lr').textContent=last?.rev||0;$('li').textContent=last?.ign||0;$('lt').textContent=last?.tercEnc||0;$('hlist').innerHTML=H.length?H.slice().reverse().map(h=>`<div class=historyrow><div><b>${h.file}</b><br><span class=muted>${h.data}</span></div><div><span class=pill>${h.items} itens</span><span class=pill>${h.upd} atualizados</span><span class=pill>${h.rev} revisar</span><span class=pill>${h.ign} ignorados</span>${h.tercEnc?`<span class=pill>${h.tercEnc} terceirizados encerrados</span>`:''}</div></div>`).join(''):'Nenhum relatório importado ainda.';$('rbox').style.display=R.length?'block':'none';$('rlist').innerHTML=R.map(r=>`<div class=historyrow><div><b>${r.cod}</b> — ${r.nome}</div><div>Estoque: ${r.est}</div></div>`).join('');$('ibox').style.display=I.length?'block':'none';$('ilist').innerHTML=I.map(r=>`<div class=historyrow><div><b>${r.cod}</b> — ${r.nome}</div><div>Ignorado pela regra do sistema</div></div>`).join('')}
+function rh(){
+  const MAX_HIST=20;
+  let totalHist=Array.isArray(H)?H.length:0;
+  let last=totalHist?H[totalHist-1]:null;
+  let lastItems=Number(last?.items||0),lastUpd=Number(last?.upd||0),lastRev=Number(last?.rev||0),lastIgn=Number(last?.ign||0),lastTerc=Number(last?.tercEnc||0);
+  let lastDenom=Math.max(lastItems-lastIgn,1);
+  let lastPct=last?Math.min(100,Math.round((lastUpd/lastDenom)*100)):0;
+
+  if($('rc'))$('rc').textContent=totalHist;
+  if($('rcSub'))$('rcSub').textContent=totalHist>MAX_HIST?`Exibindo últimos ${MAX_HIST} de ${totalHist} registros`:`${totalHist} relatório(s) no histórico`;
+  if($('lu'))$('lu').textContent=lastUpd;
+  if($('luPct'))$('luPct').textContent=last?`${lastPct}%`:'0%';
+  if($('luBar'))$('luBar').style.width=last?`${lastPct}%`:'0%';
+  if($('luSub'))$('luSub').textContent=last?`${lastUpd} de ${lastItems} itens lidos no PDF`:'Itens conciliados com sucesso';
+  if($('lr'))$('lr').textContent=lastRev;
+  if($('lrBadge')){
+    $('lrBadge').textContent=lastRev>0?'Atenção':'Em dia';
+    $('lrBadge').className=`dash-kpi-badge ${lastRev>0?'bad':'good'}`;
+  }
+  if($('impCardRev')){
+    $('impCardRev').classList.toggle('kpi-crit',lastRev>0);
+    $('impCardRev').classList.toggle('kpi-att',lastRev===0);
+  }
+  if($('li'))$('li').textContent=lastIgn;
+  if($('lt'))$('lt').textContent=lastTerc;
+
+  if($('impLastMeta')){
+    $('impLastMeta').innerHTML=last
+      ?`<span class="imp-meta-dot"></span><div><small>Último relatório sincronizado</small><b>${escHtml(last.file||'Relatório CIGAM')}</b><span>${escHtml(last.data||'—')} • ${lastItems} itens lidos</span></div>`
+      :`<div><small>Status de importação</small><b>Aguardando primeiro PDF</b><span>Selecione um relatório CIGAM abaixo</span></div>`;
+  }
+
+  let recent=totalHist?H.slice(-MAX_HIST).reverse():[];
+  let q=String($('impHistQ')?.value||'').trim().toUpperCase();
+  let shown=q?recent.filter(h=>`${h.file||''} ${h.data||''}`.toUpperCase().includes(q)):recent;
+
+  if($('impHistBadge')){
+    if(!totalHist)$('impHistBadge').textContent='0 relatórios';
+    else if(q)$('impHistBadge').textContent=`${shown.length} de ${recent.length} (últimos ${MAX_HIST})`;
+    else $('impHistBadge').textContent=totalHist>MAX_HIST?`Últimos ${recent.length} de ${totalHist}`:`${recent.length} relatório(s)`;
+  }
+
+  if($('hlist')){
+    if(!totalHist){
+      $('hlist').innerHTML='<div class="imp-empty">Nenhum relatório importado ainda. Selecione um PDF CIGAM acima para começar.</div>';
+    }else if(!shown.length){
+      $('hlist').innerHTML='<div class="imp-empty">Nenhum relatório encontrado nos últimos 20 para o filtro digitado.</div>';
+    }else{
+      let rowsHtml=shown.map((h,idx)=>{
+        let isLatest=!q&&idx===0;
+        let items=Number(h.items||0),upd=Number(h.upd||0),rev=Number(h.rev||0),ign=Number(h.ign||0),terc=Number(h.tercEnc||0);
+        let pct=items?Math.min(100,Math.round((upd/Math.max(items-ign,1))*100)):0;
+        let seqNum=totalHist-recent.indexOf(h);
+        return `<tr class="${isLatest?'imp-row-latest':''}">
+          <td class="col-center"><span class="imp-seq">#${seqNum}</span></td>
+          <td>
+            <div class="imp-file-cell">
+              <span class="imp-file-badge">PDF</span>
+              <div>
+                <div class="imp-file-name"><b>${escHtml(h.file||'Relatório CIGAM')}</b>${isLatest?'<span class="imp-latest-tag">MAIS RECENTE</span>':''}</div>
+                <span class="imp-file-sub">Conciliação: ${pct}% dos itens produtivos</span>
+              </div>
+            </div>
+          </td>
+          <td>${dashDateCell(h.data)}</td>
+          <td class="col-center"><span class="imp-metric-pill neutral">${items}</span></td>
+          <td class="col-center"><span class="imp-metric-pill good">${upd}</span></td>
+          <td class="col-center"><span class="imp-metric-pill ${rev>0?'bad':'muted'}">${rev}</span></td>
+          <td class="col-center"><span class="imp-metric-pill ${ign>0?'info':'muted'}">${ign}</span></td>
+          <td class="col-center">${terc>0?`<span class="imp-metric-pill purple">${terc}</span>`:'<span class="muted">—</span>'}</td>
+        </tr>`;
+      }).join('');
+      let footerNote=totalHist>MAX_HIST?`<div class="imp-hist-foot">Mostrando os <b>${MAX_HIST} relatórios mais recentes</b> de um total de <b>${totalHist}</b> importações registradas no histórico do sistema.</div>`:'';
+      $('hlist').innerHTML=`<div class="tablewrap dash-table-wrap imp-table-wrap"><table class="dash-product-table imp-hist-table"><thead><tr><th class="col-center" style="width:62px">Seq.</th><th>Arquivo PDF</th><th>Data / Hora</th><th class="col-center">Lidos</th><th class="col-center">Atualizados</th><th class="col-center">Revisar</th><th class="col-center">Ignorados</th><th class="col-center">Terc. Encerrados</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>${footerNote}`;
+    }
+  }
+
+  if($('rbox'))$('rbox').style.display=R.length?'block':'none';
+  if($('rCountBadge'))$('rCountBadge').textContent=`${R.length} ${R.length===1?'item':'itens'}`;
+  if($('rlist')){
+    $('rlist').innerHTML=R.length?`<div class="tablewrap imp-subtable-wrap"><table class="dash-product-table imp-subtable"><thead><tr><th class="col-center" style="width:130px">Cód. CIGAM</th><th>Descrição no relatório</th><th class="col-center" style="width:130px">Estoque lido</th></tr></thead><tbody>${R.map(r=>`<tr><td class="col-center"><span class="cigam-pill">${escHtml(r.cod||'—')}</span></td><td><b>${escHtml(r.nome||'—')}</b></td><td class="col-center"><span class="imp-metric-pill ${Number(r.est)<0?'bad':'neutral'}">${escHtml(r.est)}</span></td></tr>`).join('')}</tbody></table></div>`:'';
+  }
+
+  if($('ibox'))$('ibox').style.display=I.length?'block':'none';
+  if($('iCountBadge'))$('iCountBadge').textContent=`${I.length} ${I.length===1?'item':'itens'}`;
+  if($('ilist')){
+    $('ilist').innerHTML=I.length?`<div class="tablewrap imp-subtable-wrap"><table class="dash-product-table imp-subtable"><thead><tr><th class="col-center" style="width:130px">Cód. CIGAM</th><th>Descrição no relatório</th><th>Motivo</th></tr></thead><tbody>${I.map(r=>`<tr><td class="col-center"><span class="cigam-pill">${escHtml(r.cod||'—')}</span></td><td>${escHtml(r.nome||'—')}</td><td><span class="imp-metric-pill muted">Ignorado pela regra do sistema</span></td></tr>`).join('')}</tbody></table></div>`:'';
+  }
+}
 function expCSV(){let h=['Linha','Produto','Tipo','Apresentação','Código','Referência','Atenção','Estoque','Status','Último saldo encerrado','Atualização'],esc=v=>`"${String(v??'').replaceAll('"','""')}"`,csv=[h.join(';'),...vis().map(x=>[x.linha,x.produto,x.tipo||'Próprio',x.ap,x.cod,x.ref,x.att,x.est,stat(x),x.ultimoSaldoEncerrado??'',x.atual].map(esc).join(';'))].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='PCP_CTEC_Estoque.csv';a.click()}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({dados:D,importacoes:H,mps:MPS,batchRefs:BATCH_REFS,mp:MP,ops:OPS,versao:'V106'},null,2)],{type:'application/json'}));a.download='PCP_CTEC_Backup_V106.json';a.click()}
 async function restoreBackup(file){
@@ -317,6 +405,18 @@ document.querySelectorAll('.card[data-f]').forEach(c=>c.onclick=()=>{$('st').val
 document.querySelectorAll('.card[data-sf]').forEach(c=>c.onclick=()=>{if($('stockStatus')){$('stockStatus').value=($('stockStatus').value===c.dataset.sf&&c.dataset.sf!=='')?'':c.dataset.sf;render()}});
 if($('clearDashFilters'))$('clearDashFilters').onclick=()=>{if($('q'))$('q').value='';if($('linha'))$('linha').value='';if($('st'))$('st').value='';render()};
 $('q').oninput=render;$('linha').onchange=render;$('st').onchange=render;if($('mpsQ'))$('mpsQ').oninput=renderMPS;if($('mpsLinha'))$('mpsLinha').onchange=renderMPS;if($('mpsNeedFilter'))$('mpsNeedFilter').onchange=renderMPS;if($('pmpMonth'))$('pmpMonth').onchange=renderMPS;if($('pmpCopyPrev'))$('pmpCopyPrev').onclick=copyPreviousPmpMonth;if($('mpsCsv'))$('mpsCsv').onclick=exportMpsCsv;document.querySelectorAll('[data-mpsview]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mpsview]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.mpsview').forEach(v=>v.classList.toggle('active',v.id==='mps_'+b.dataset.mpsview));if(b.dataset.mpsview==='bateladas')renderBatches()});$('newBatch').onclick=()=>openBatch();$('batchClose').onclick=()=>$('batchDlg').close();$('batchProduct').onchange=()=>{let d=productDensity($('batchProduct').value);$('batchDensity').value=d??'';updateBatchTankOptions();renderBatchDist()};if($('batchDate'))$('batchDate').onchange=()=>renderBatchDist({dist:currentDialogDist()});$('batchFill').onclick=fillBatchNeeds;$('batchSave').onclick=saveBatch;$('batchStatusFilter').onchange=renderBatches;if($('batchSectorFilter'))$('batchSectorFilter').onchange=renderBatches;if($('batchNameFilter'))$('batchNameFilter').oninput=renderBatches;if($('q2'))$('q2').oninput=render;if($('tipo2'))$('tipo2').onchange=render;if($('stockLine'))$('stockLine').onchange=render;if($('stockStatus'))$('stockStatus').onchange=render;$('pq').oninput=renderPendencias;$('ptype').onchange=renderPendencias;$('pcsv').onclick=exportPendencias;$('showDemand').onchange=e=>setShowDemand(e.target.checked);$('showDemand2').onchange=e=>setShowDemand(e.target.checked);$('showThirdClosed').onchange=e=>setShowThirdClosed(e.target.checked);$('showThirdClosed2').onchange=e=>setShowThirdClosed(e.target.checked);$('goImp').onclick=()=>panel('importacoes');$('csv').onclick=expCSV;$('csv2').onclick=expCSV;$('backup').onclick=backup;$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{await restoreBackup(f)}catch(err){alert('Erro ao restaurar backup: '+err.message)}e.target.value=''};$('close').onclick=()=>$('dlg').close();$('saveParam').onclick=saveParams;$('pdf').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{await importPDF(f)}catch(err){console.error(err);$('msg').textContent=' Erro: '+err.message}e.target.value=''}
+if($('impHistQ'))$('impHistQ').oninput=rh;
+if($('impDropzone')){
+  let dz=$('impDropzone');
+  ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('is-dragover')}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('is-dragover')}));
+  dz.addEventListener('drop',async e=>{
+    let f=e.dataTransfer?.files?.[0];
+    if(!f)return;
+    if(!/\.pdf$/i.test(f.name||'')&&f.type!=='application/pdf'){if($('msg'))$('msg').textContent=' Selecione um arquivo PDF válido do CIGAM.';return}
+    try{await importPDF(f)}catch(err){console.error(err);if($('msg'))$('msg').textContent=' Erro: '+err.message}
+  });
+}
 
 if($('topBackup'))$('topBackup').onclick=backup;
 if($('topRestore'))$('topRestore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{await restoreBackup(f)}catch(err){alert('Erro ao restaurar backup: '+err.message)}e.target.value=''};

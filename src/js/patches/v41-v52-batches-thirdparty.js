@@ -153,15 +153,187 @@ function v41BoData(){
   return{rows,cube,pct,order,stock,cap2050,cap5b,seals}
 }
 bombonaOrderData=v41BoData;
+function v41BoColorHex(color){
+  const c=norm(color||'');
+  if(c.includes('AZUL'))return '#2563eb';
+  if(c.includes('BRANC'))return '#ffffff';
+  if(c.includes('PRAT')||c.includes('CINZ'))return '#94a3b8';
+  if(c.includes('PRET'))return '#0f172a';
+  if(c.includes('VERD'))return '#16a34a';
+  if(c.includes('VERM'))return '#dc2626';
+  if(c.includes('AMAR'))return '#eab308';
+  if(c.includes('LARANJ'))return '#ea580c';
+  if(c.includes('NATUR')||c.includes('TRANSP'))return '#e2e8f0';
+  return '#cbd5e1';
+}
+function v41BoSizeTone(size){
+  const s=Number(size);
+  if(s===5)return 'sz-5';
+  if(s===20)return 'sz-20';
+  if(s===50)return 'sz-50';
+  if(s===200)return 'sz-200';
+  return 'sz-other';
+}
 renderBombonas=function(){
-  if(!$('boBody'))return;let d=v41BoData();
-  $('boBody').innerHTML=d.rows.map(r=>`<tr><td><b>${r.size}L</b></td><td>${escHtml(r.color)}</td><td>${escHtml(r.model)}</td><td>${r.need.toLocaleString('pt-BR')}</td><td><input class=v41-bo-stock data-key="${escHtml(r.key)}" type=number min=0 step=1 value="${r.stock}"></td><td class="${r.projected<0?'v41-bo-neg':'v41-bo-pos'}">${r.projected.toLocaleString('pt-BR')}</td><td><input class=v41-bo-buy data-key="${escHtml(r.key)}" type=number min=0 step=1 value="${r.buy||''}" placeholder="0"></td><td class="${r.after<0?'v41-bo-neg':'v41-bo-pos'}">${r.after.toLocaleString('pt-BR')}</td><td>${r.units}</td><td>${r.packEq.toLocaleString('pt-BR',{maximumFractionDigits:2})}</td><td>${fmtM3(r.cube)}</td></tr>`).join('');
-  $('boBody').querySelectorAll('.v41-bo-stock').forEach(el=>el.onchange=()=>{OPS.packStock[el.dataset.key]=Math.max(0,N(el.value)||0);save();renderBombonas()});$('boBody').querySelectorAll('.v41-bo-buy').forEach(el=>el.oninput=()=>{OPS.packOrder[el.dataset.key]=Math.max(0,N(el.value)||0);save();renderBombonas()});
-  if($('boNeed'))$('boNeed').textContent=d.rows.reduce((a,r)=>a+r.need,0).toLocaleString('pt-BR');if($('boStockTotal'))$('boStockTotal').textContent=d.stock.toLocaleString('pt-BR');if($('boOrderTotal'))$('boOrderTotal').textContent=d.order.toLocaleString('pt-BR');if($('boCube'))$('boCube').textContent=fmtM3(d.cube);if($('boUsePct'))$('boUsePct').textContent=d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';if($('boRemainCube'))$('boRemainCube').textContent=fmtM3(Math.max(0,TRUCK.operational-d.cube));
-  let bar=$('boTruckBar');if(bar){bar.style.width=Math.min(100,d.pct)+'%';bar.className=d.pct>100?'over':d.pct>=90?'near':''}if($('boTruckText'))$('boTruckText').innerHTML=`<b>${fmtM3(d.cube)}</b> de 83,00 m³ • <b>${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</b>${d.pct>100?' • CAPACIDADE EXCEDIDA':''}`;
-  let caps=OPS.packCaps;$('boCapValve').value=N(caps.valve)||0;$('boCapNoValve').value=N(caps.noValve)||0;$('boCap5B').checked=!!caps.include5B;$('boCap2050Need').textContent=d.cap2050.toLocaleString('pt-BR');$('boCap5BQty').textContent=caps.include5B?d.cap5b.toLocaleString('pt-BR'):'0';$('boSeal200').textContent=d.seals.toLocaleString('pt-BR');
-  let capSum=(N(caps.valve)||0)+(N(caps.noValve)||0),capMsg=$('boCapCheck');if(capMsg)capMsg.innerHTML=capSum===d.cap2050?`<span style="color:#166534"><b>OK:</b> ${capSum} tampas para ${d.cap2050} bombonas 20L/50L.</span>`:`<span style="color:#b91c1c"><b>Revisar:</b> ${d.cap2050} bombonas 20L/50L exigem ${d.cap2050} tampas; distribuição informada = ${capSum}.</span>`;
-  let ordered=d.rows.filter(r=>r.buy>0);$('boOrderSummary').innerHTML=ordered.length?`<div class=v41-order-list>${ordered.map(r=>`<div class=v41-order-chip><b>${r.size}L ${escHtml(r.color)} Mod.${escHtml(r.model)}</b><br>${r.buy} un. • ${fmtM3(r.cube)}</div>`).join('')}</div>`:'<div class=chartempty>Nenhuma bombona adicionada ao pedido.</div>'
+  if(!$('boBody'))return;
+  let activeEl=document.activeElement;
+  let focusInfo=null;
+  if(activeEl&&activeEl.closest&&activeEl.closest('#boBody')){
+    if(activeEl.classList.contains('v41-bo-buy'))focusInfo={cls:'v41-bo-buy',key:activeEl.dataset.key};
+    else if(activeEl.classList.contains('v41-bo-stock'))focusInfo={cls:'v41-bo-stock',key:activeEl.dataset.key};
+  }
+  let d=v41BoData();
+  let sizeF=$('boSizeFilter')?.value||'';
+  let onlyAct=Boolean($('boOnlyActive')?.checked);
+  let visibleRows=d.rows.filter(r=>{
+    if(sizeF&&String(r.size)!==sizeF)return false;
+    if(onlyAct&&r.need===0&&r.stock===0&&r.buy===0)return false;
+    return true;
+  });
+
+  if(visibleRows.length){
+    $('boBody').innerHTML=visibleRows.map(r=>{
+      let deficit=Math.max(0,-r.projected);
+      let suggestedBuy=deficit>0?(r.units>0?Math.ceil(deficit/r.units)*r.units:deficit):0;
+      let rowCls=r.buy>0?'bo-row-ordered':(r.projected<0?'bo-row-deficit':'bo-row-ok');
+      let projPill=r.projected<0
+        ?`<span class="bo-bal-pill neg">${r.projected.toLocaleString('pt-BR')}</span>`
+        :`<span class="bo-bal-pill ${r.projected>0?'pos':'zero'}">${r.projected>0?'+':''}${r.projected.toLocaleString('pt-BR')}</span>`;
+      let afterPill=r.after<0
+        ?`<span class="bo-bal-pill neg">${r.after.toLocaleString('pt-BR')}</span>`
+        :`<span class="bo-bal-pill ${r.after>0?'pos':'zero'}">${r.after>0?'+':''}${r.after.toLocaleString('pt-BR')}</span>`;
+      let quickBtn=deficit>0&&r.buy===0
+        ?`<button type="button" class="bo-quick-fill" data-qkey="${escHtml(r.key)}" data-qval="${suggestedBuy}" title="Preencher ${suggestedBuy.toLocaleString('pt-BR')} un. (${r.units?Math.ceil(deficit/r.units)+' pct(s)':''}) para cobrir o déficit">+${suggestedBuy.toLocaleString('pt-BR')}</button>`
+        :'';
+      let hex=v41BoColorHex(r.color);
+      let isWhite=hex==='#ffffff'||hex==='#e2e8f0';
+      return `<tr class="${rowCls}">
+        <td class="col-center"><span class="bo-size-pill ${v41BoSizeTone(r.size)}">${r.size}L</span></td>
+        <td><div class="bo-color-cell"><span class="bo-color-dot ${isWhite?'is-light':''}" style="background:${hex}"></span><b>${escHtml(r.color)}</b></div></td>
+        <td class="col-center"><span class="bo-model-pill">Mod. ${escHtml(r.model)}</span></td>
+        <td class="col-center"><b class="bo-need-num ${r.need>0?'has-need':'zero'}">${r.need.toLocaleString('pt-BR')}</b></td>
+        <td class="col-center"><input class="v41-bo-stock bo-num-input" data-key="${escHtml(r.key)}" type=number min=0 step=1 value="${r.stock}"></td>
+        <td class="col-center">${projPill}</td>
+        <td class="col-center"><div class="bo-buy-wrap"><input class="v41-bo-buy bo-num-input ${r.buy>0?'has-buy':''}" data-key="${escHtml(r.key)}" type=number min=0 step=1 value="${r.buy||''}" placeholder="0">${quickBtn}</div></td>
+        <td class="col-center">${afterPill}</td>
+        <td class="col-center"><span class="muted">${r.units}</span></td>
+        <td class="col-center"><b>${r.packEq>0?r.packEq.toLocaleString('pt-BR',{maximumFractionDigits:2}):'—'}</b></td>
+        <td class="col-center"><span class="bo-cube-cell ${r.cube>0?'has-cube':''}">${fmtM3(r.cube)}</span></td>
+      </tr>`;
+    }).join('');
+  }else{
+    $('boBody').innerHTML='<tr><td colspan="11" class="empty-table-msg">Nenhuma bombona encontrada para os filtros selecionados.</td></tr>';
+  }
+
+  let totNeed=d.rows.reduce((a,r)=>a+r.need,0);
+  let totProj=d.rows.reduce((a,r)=>a+r.projected,0);
+  let totAfter=d.rows.reduce((a,r)=>a+r.after,0);
+  let totPacks=d.rows.reduce((a,r)=>a+r.packEq,0);
+  if($('boFoot')){
+    $('boFoot').innerHTML=`<tr class="bo-foot-row">
+      <td colspan="3"><b>TOTAL GERAL (${d.rows.length} tipos)</b></td>
+      <td class="col-center"><b>${totNeed.toLocaleString('pt-BR')}</b></td>
+      <td class="col-center"><b>${d.stock.toLocaleString('pt-BR')}</b></td>
+      <td class="col-center"><b>${totProj.toLocaleString('pt-BR')}</b></td>
+      <td class="col-center"><b>${d.order.toLocaleString('pt-BR')}</b></td>
+      <td class="col-center"><b>${totAfter.toLocaleString('pt-BR')}</b></td>
+      <td class="col-center">—</td>
+      <td class="col-center"><b>${totPacks.toLocaleString('pt-BR',{maximumFractionDigits:2})}</b></td>
+      <td class="col-center"><b>${fmtM3(d.cube)}</b></td>
+    </tr>`;
+  }
+
+  $('boBody').querySelectorAll('.v41-bo-stock').forEach(el=>el.onchange=()=>{OPS.packStock[el.dataset.key]=Math.max(0,N(el.value)||0);save();renderBombonas()});
+  $('boBody').querySelectorAll('.v41-bo-buy').forEach(el=>el.oninput=()=>{OPS.packOrder[el.dataset.key]=Math.max(0,N(el.value)||0);save();renderBombonas()});
+  $('boBody').querySelectorAll('.bo-quick-fill').forEach(btn=>btn.onclick=()=>{
+    OPS.packOrder[btn.dataset.qkey]=Math.max(0,N(btn.dataset.qval)||0);
+    save();renderBombonas();
+  });
+  if(focusInfo){
+    let restore=Array.from($('boBody').querySelectorAll('.'+focusInfo.cls)).find(el=>el.dataset.key===focusInfo.key);
+    if(restore){
+      restore.focus({preventScroll:true});
+      try{let v=String(restore.value||'');restore.setSelectionRange(v.length,v.length)}catch(e){}
+    }
+  }
+
+  let remain=Math.max(0,TRUCK.operational-d.cube);
+  let deficitCount=d.rows.filter(r=>r.projected<0).length;
+  let orderedCount=d.rows.filter(r=>r.buy>0).length;
+  if($('boNeed'))$('boNeed').textContent=totNeed.toLocaleString('pt-BR');
+  if($('boNeedSub'))$('boNeedSub').textContent=`${deficitCount} tipo(s) com saldo negativo`;
+  if($('boStockTotal'))$('boStockTotal').textContent=d.stock.toLocaleString('pt-BR');
+  if($('boOrderTotal'))$('boOrderTotal').textContent=d.order.toLocaleString('pt-BR');
+  if($('boOrderSub'))$('boOrderSub').textContent=orderedCount?`${orderedCount} item(ns) no pedido`:'Informe a compra na tabela';
+  if($('boCube'))$('boCube').textContent=fmtM3(d.cube);
+  if($('boUsePct'))$('boUsePct').textContent=d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  if($('boUseBar')){
+    $('boUseBar').style.width=Math.min(100,d.pct)+'%';
+    $('boUseBar').style.background=d.pct>100?'#dc2626':d.pct>=85?'#16a34a':'#2563eb';
+  }
+  if($('boRemainCube'))$('boRemainCube').textContent=fmtM3(remain);
+  if($('boRemainSub'))$('boRemainSub').textContent=d.pct>100?`Excedido em ${fmtM3(d.cube-TRUCK.operational)}`:'Disponível até 83 m³';
+
+  if($('boHeroMeta')){
+    let dotCol=d.pct>100?'#ef4444':d.pct>=80?'#22c55e':'#38bdf8';
+    $('boHeroMeta').innerHTML=`<span class="imp-meta-dot" style="background:${dotCol};box-shadow:0 0 0 4px ${dotCol}33"></span><div><small>Carga do caminhão (limite 83 m³)</small><b>${fmtM3(d.cube)} • ${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% ocupado</b><span>${totNeed.toLocaleString('pt-BR')} un. necessárias • ${d.order.toLocaleString('pt-BR')} un. no pedido</span></div>`;
+  }
+
+  let bar=$('boTruckBar');
+  if(bar){bar.style.width=Math.min(100,d.pct)+'%';bar.className=d.pct>100?'over':d.pct>=90?'near':''}
+  if($('boTruckText')){
+    let statusPill=d.pct>100?'<span class="bo-truck-badge over">CAPACIDADE EXCEDIDA</span>':d.pct>=85?'<span class="bo-truck-badge ideal">CARGA IDEAL</span>':d.pct>0?'<span class="bo-truck-badge open">EM MONTAGEM</span>':'<span class="bo-truck-badge empty">VAZIO</span>';
+    $('boTruckText').innerHTML=`<div class="bo-truck-top-line"><span><b>${fmtM3(d.cube)}</b> de 83,00 m³ • <b>${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</b></span>${statusPill}</div>`;
+  }
+
+  // Aviso discreto se houver bateladas A Fazer sem quantidades por apresentacao
+  if($('boUndetailedNote')){
+    try{
+      let scoped=bombonaScopedBatches();
+      let und=scoped.filter(b=>{let c=batchCounts(b);return !['1','5','20','50','200','150'].some(k=>Number(c?.[k]||0)>0)}).length;
+      if(und>0){
+        $('boUndetailedNote').innerHTML=`<b>Atenção:</b> ${und} batelada(s) A Fazer estão sem quantidades por embalagem e só entram no cálculo após serem detalhadas.`;
+        $('boUndetailedNote').style.display='block';
+      }else{
+        $('boUndetailedNote').style.display='none';
+      }
+    }catch(e){}
+  }
+
+  let caps=OPS.packCaps;
+  if($('boCapValve')&&document.activeElement!==$('boCapValve'))$('boCapValve').value=N(caps.valve)||0;
+  if($('boCapNoValve')&&document.activeElement!==$('boCapNoValve'))$('boCapNoValve').value=N(caps.noValve)||0;
+  if($('boCap5B'))$('boCap5B').checked=!!caps.include5B;
+  if($('boCap2050Need'))$('boCap2050Need').textContent=d.cap2050.toLocaleString('pt-BR');
+  if($('boCap5BQty'))$('boCap5BQty').textContent=caps.include5B?d.cap5b.toLocaleString('pt-BR'):'0';
+  if($('boSeal200'))$('boSeal200').textContent=d.seals.toLocaleString('pt-BR');
+  let capSum=(N(caps.valve)||0)+(N(caps.noValve)||0),capMsg=$('boCapCheck');
+  if(capMsg){
+    capMsg.className=`bo-cap-banner ${capSum===d.cap2050?'ok':'warn'}`;
+    capMsg.innerHTML=capSum===d.cap2050
+      ?`<b>✓ Tampas conferidas:</b> ${capSum.toLocaleString('pt-BR')} tampas distribuídas para ${d.cap2050.toLocaleString('pt-BR')} bombonas de 20L/50L.`
+      :`<b>⚠ Conferir tampas:</b> o pedido possui <b>${d.cap2050.toLocaleString('pt-BR')}</b> bombonas de 20L/50L, mas a soma informada (com + sem válvula) está em <b>${capSum.toLocaleString('pt-BR')}</b>.`;
+  }
+
+  let ordered=d.rows.filter(r=>r.buy>0);
+  if($('boOrderSummary')){
+    if(ordered.length){
+      let accChips=[];
+      if(N(caps.valve)>0)accChips.push(`<span>Tampas c/ válvula: <b>${(N(caps.valve)||0).toLocaleString('pt-BR')}</b></span>`);
+      if(N(caps.noValve)>0)accChips.push(`<span>Tampas s/ válvula: <b>${(N(caps.noValve)||0).toLocaleString('pt-BR')}</b></span>`);
+      if(caps.include5B&&d.cap5b>0)accChips.push(`<span>Tampa 5L Mod. B: <b>${d.cap5b.toLocaleString('pt-BR')}</b></span>`);
+      if(d.seals>0)accChips.push(`<span>Lacres 200L: <b>${d.seals.toLocaleString('pt-BR')}</b></span>`);
+      $('boOrderSummary').innerHTML=`<div class="bo-order-grid">${ordered.map(r=>{
+        let hex=v41BoColorHex(r.color),isWhite=hex==='#ffffff'||hex==='#e2e8f0';
+        return `<div class="bo-order-card">
+          <div class="bo-order-card-top"><span class="bo-size-pill ${v41BoSizeTone(r.size)}">${r.size}L</span><span class="bo-color-cell"><span class="bo-color-dot ${isWhite?'is-light':''}" style="background:${hex}"></span><b>${escHtml(r.color)}</b></span><span class="bo-model-pill">Mod. ${escHtml(r.model)}</span></div>
+          <div class="bo-order-card-nums"><b>${r.buy.toLocaleString('pt-BR')} un.</b><span>${r.packEq.toLocaleString('pt-BR',{maximumFractionDigits:2})} pct • ${fmtM3(r.cube)}</span></div>
+        </div>`;
+      }).join('')}</div>${accChips.length?`<div class="bo-order-acc-bar"><b>Acessórios incluídos:</b> ${accChips.join(' • ')}</div>`:''}`;
+    }else{
+      $('boOrderSummary').innerHTML='<div class="sku-empty-mini">Nenhuma bombona adicionada ao pedido ainda. Digite as quantidades na coluna <b>Comprar</b> ou clique nos botões rápidos <b>+Falta</b>.</div>';
+    }
+  }
 }
 bombonaText=function(){let d=v41BoData(),caps=OPS.packCaps||{},lines=['PEDIDO DE BOMBONAS'];d.rows.filter(r=>r.buy>0).forEach(r=>lines.push(`• ${r.size}L ${r.color} Modelo ${r.model}: ${r.buy} un.`));lines.push(`\nCubagem: ${fmtM3(d.cube)} / 83,00 m³ (${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%)`);lines.push(`Tampas 20L/50L com válvula: ${N(caps.valve)||0}`);lines.push(`Tampas 20L/50L sem válvula: ${N(caps.noValve)||0}`);if(caps.include5B&&d.cap5b)lines.push(`Tampas 5L Modelo B: ${d.cap5b}`);if(d.seals)lines.push(`Lacre Vermelho p/ Bombona de 200L: ${d.seals}`);return lines.join('\n')}
 exportBombCsv=function(){let d=v41BoData(),h=['Litragem','Cor','Modelo','Necessidade produção','Estoque atual','Saldo projetado','Comprar','Saldo após pedido','Un./pacote','Pacotes equivalentes','Cubagem m3'],csv=[h.join(';'),...d.rows.map(r=>[r.size,r.color,r.model,r.need,r.stock,r.projected,r.buy,r.after,r.units,r.packEq,r.cube].map(escCsv).join(';'))].join('\n');downloadTextFile('Pedido_Bombonas_CTEC.csv','\ufeff'+csv,'text/csv;charset=utf-8')}
@@ -390,7 +562,152 @@ ignore=function(n,c){let code=String(c||'').replace(/^0+/,'');return ['194','201
 function v41RebuildUI(){
   let mps=$('mps');if(mps)mps.innerHTML=`<div class=hero><h2>PMP — Plano Mestre de Produção</h2><p>O PMP define <b>o que produzir</b>: produto, quantidade de tanques/bateladas e peso de referência. As quantidades por embalagem e a data são definidas somente quando a batelada for programada.</p></div><div class=mps-tabs><button class=active data-mpsview=necessidades>Plano Mestre Mensal</button><button data-mpsview=bateladas>Bateladas a Fazer</button></div><div id=mps_necessidades class="mpsview active"><div class=pmp-toolbar-main><label>Mês do PMP<input id=pmpMonth type=month></label><input id=mpsQ placeholder="Filtrar por nome do produto"><select id=mpsLinha><option value="">Todos os setores</option></select><select id=mpsNeedFilter><option value="">Todos os produtos</option><option value="COM PLANO">Somente com plano</option><option value="A PROGRAMAR">Com bateladas a criar</option></select><button id=pmpCopyPrev class=secondary>Copiar mês anterior</button></div><div class=v41-pmp-kpis><div class=v41-kpi><small>Produtos no PMP</small><b id=mpsNeedCount>0</b></div><div class=v41-kpi><small>Tanques/bateladas planejados</small><b id=mpsMtoTotal>0</b></div><div class=v41-kpi><small>Bateladas já criadas</small><b id=mpsMtsTotal>0</b></div><div class=v41-kpi><small>Bateladas a criar</small><b id=mpsBatchCount>0</b></div></div><div class=notice>Exemplo: Iodo Block = 3 tanques; Tec Clor Premium = 7 tanques. O PMP não define 5L, 20L, 50L etc. Essas quantidades são decididas na batelada conforme a demanda.</div><div class=toolbar><button id=mpsCsv>Exportar PMP</button></div><div class=tablewrap><table class=v41-plan-table><thead><tr><th>Setor</th><th>Produto</th><th>Tanques/bateladas</th><th>Peso por batelada kg</th><th>Kg total previsto</th><th>Bateladas criadas</th><th>Saldo</th><th>Observação</th><th>Ação</th></tr></thead><tbody id=mpsBody></tbody></table></div></div><div id=mps_bateladas class=mpsview><div class=notice><b>Bateladas a Fazer:</b> não recebem data automaticamente. Quando decidir produzir, clique em <b>Programar</b>, informe a data, tanque e quantidades por apresentação.</div><div class=toolbar><button id=newBatch class=primary>+ Batelada avulsa a fazer</button><input id=batchNameFilter placeholder="Filtrar por nome"><select id=batchSectorFilter><option value="">Todos os setores</option></select><select id=batchStatusFilter><option value="">Todas as situações</option><option>A fazer</option><option>Programada</option><option>Em produção</option><option>Finalizada</option></select></div><div id=batchList></div></div>`;
   let weekly=$('semanal');if(weekly)weekly.innerHTML=`<div class=hero><h2>Programação Semanal</h2><p>Esta é a única visão semanal do sistema e é a mesma base usada para impressão e para a imagem do WhatsApp.</p></div><div class=v41-week-kpis><div class=v41-kpi><small>Total da semana</small><b id=weekKg>0 kg</b></div><div class=v41-kpi><small>Média diária</small><b id=weekAvg>0 kg</b></div><div class=v41-kpi><small>Apontado</small><b id=weekDoneKg>0 kg</b></div><div class=v41-kpi><small>Produção</small><b id=weekProdKg>0 kg</b></div><div class=v41-kpi><small>Análise</small><b id=weekAnalysisKg>0 kg</b></div><div class=v41-kpi><small>Envase</small><b id=weekFillKg>0 kg</b></div><div class=v41-kpi><small>Em fila</small><b id=weekQueueKg>0 kg</b></div><div class=v41-kpi><small>Bateladas concluídas</small><b id=weekBatchProgress>0 / 0</b></div><div class=v41-kpi><small>S&OP MTO / MTS / BO</small><b id=weekSop style="font-size:13px">0 / 0 / 0</b></div></div><div class=toolbar><label>Semana <input id=weekSelect type=week></label><button id=weekSharePng class=primary>Gerar imagem WhatsApp</button><button id=weekPrint>Imprimir / PDF</button><button id=weekCsv>Exportar CSV</button><button id=weekCopy>Copiar resumo</button></div><div class=notice>Fluxo: <b>Em Fila → Produção → Análise → Envase → Apontamento</b>. S&OP permanece visível em cada linha.</div><div id=weeklyDays></div><div class=viz-panel><div class=viz-head><div><h3>Bombonas da programação</h3><p>Necessidade calculada pelas bateladas desta semana.</p></div></div><div id=weeklyPackaging></div></div><div class=viz-panel><div class=viz-head><div><h3>Caixas 5L da programação</h3></div></div><div id=weeklyBoxes></div></div>`;
-  let bo=$('bombonas');if(bo)bo.innerHTML=`<div class=hero><h2>Estoque e Pedido de Bombonas</h2><p>Fluxo igual ao controle atual: informe o estoque contado, o sistema desconta a programação e você decide manualmente quanto comprar. A cubagem do caminhão é calculada em tempo real.</p></div><div class=v41-bo-kpis><div class=v41-kpi><small>Necessidade da produção</small><b id=boNeed>0</b></div><div class=v41-kpi><small>Estoque contado</small><b id=boStockTotal>0</b></div><div class=v41-kpi><small>Pedido escolhido</small><b id=boOrderTotal>0</b></div><div class=v41-kpi><small>Cubagem do pedido</small><b id=boCube>0 m³</b></div><div class=v41-kpi><small>Uso do caminhão</small><b id=boUsePct>0%</b></div><div class=v41-kpi><small>Espaço restante</small><b id=boRemainCube>83 m³</b></div></div><div class=toolbar><select id=boScope><option value=WEEK>Programação da semana</option><option value=CONFIRM>Todas programadas + em produção</option><option value=OPEN>Todas as bateladas com data</option></select><label>Semana <input id=boWeek type=week></label><label class="filelabel secondary">Importar estoque CIGAM<input id=boStockFile type=file accept=".csv,.xlsx,.xls,text/csv"></label><button id=boPng class=primary>Gerar imagem do pedido</button><button id=boCopy>Copiar pedido</button><button id=boCsv>Exportar CSV</button></div><div class=notice><b>Estoque atual − necessidade da programação = saldo projetado.</b> O campo <b>Comprar</b> é sempre decidido por você. O sistema apenas calcula saldo após pedido e cubagem.</div><div class=tablewrap><table class=v41-bo-table><thead><tr><th>Bombona</th><th>Cor</th><th>Modelo</th><th>Necessidade</th><th>Estoque atual</th><th>Saldo projetado</th><th>Comprar</th><th>Saldo após pedido</th><th>Un./pacote</th><th>Pacotes equiv.</th><th>Cubagem</th></tr></thead><tbody id=boBody></tbody></table></div><div class=v41-truck><h3>Ocupação do caminhão</h3><div id=boTruckText></div><div class=v41-truck-track><span id=boTruckBar style="width:0%"></span></div><div class=muted>Limite operacional: 83 m³ • capacidade física: 84 m³.</div></div><div class=v41-access><div><small>Tampas 20L/50L necessárias</small><b id=boCap2050Need style="font-size:24px">0</b><div class=muted>20L e 50L usam o mesmo modelo de tampa.</div></div><div><label>Tampas com válvula<input id=boCapValve type=number min=0 step=1></label><label>Tampas sem válvula<input id=boCapNoValve type=number min=0 step=1></label></div><div><label><input id=boCap5B type=checkbox> Incluir tampa 5L Modelo B na carga</label><div style="margin-top:10px">Quantidade: <b id=boCap5BQty>0</b></div></div><div><small>Lacre Vermelho p/ Bombona de 200L</small><b id=boSeal200 style="font-size:24px">0</b><div class=muted>2 lacres por bombona de 200L.</div></div></div><div id=boCapCheck class=v41-alert></div><div class=viz-panel style="margin-top:12px"><div class=viz-head><div><h3>Resumo do pedido escolhido</h3></div></div><div id=boOrderSummary></div></div>`;
+  let bo=$('bombonas');if(bo)bo.innerHTML=`
+    <div class="hero bo-hero">
+      <div class="imp-hero-top">
+        <div>
+          <h2>Estoque e Pedido de Bombonas</h2>
+          <p>Informe o estoque contado, acompanhe o saldo projetado contra a programação e monte a carga do caminhão com cálculo automático de cubagem (<b>83 m³</b>), tampas e lacres.</p>
+        </div>
+        <div id=boHeroMeta class="imp-last-meta">Calculando ocupação da carga...</div>
+      </div>
+    </div>
+
+    <div class="cards bo-kpi-cards">
+      <div class="card dash-kpi-card kpi-total">
+        <div class="dash-kpi-top"><small>Necessidade da produção</small><span class="dash-kpi-badge">Demanda</span></div>
+        <b id=boNeed>0</b>
+        <span id=boNeedSub class="dash-kpi-sub">0 tipos com saldo negativo</span>
+      </div>
+      <div class="card dash-kpi-card kpi-normal">
+        <div class="dash-kpi-top"><small>Estoque contado</small><span class="dash-kpi-badge good">Físico</span></div>
+        <b id=boStockTotal>0</b>
+        <span class="dash-kpi-sub">Total informado na tabela</span>
+      </div>
+      <div class="card dash-kpi-card kpi-att">
+        <div class="dash-kpi-top"><small>Pedido escolhido</small><span class="dash-kpi-badge warn">Compra</span></div>
+        <b id=boOrderTotal>0</b>
+        <span id=boOrderSub class="dash-kpi-sub">Informe a compra na tabela</span>
+      </div>
+      <div class="card dash-kpi-card kpi-terc">
+        <div class="dash-kpi-top"><small>Cubagem do pedido</small><span class="dash-kpi-badge">m³</span></div>
+        <b id=boCube>0,00 m³</b>
+        <span class="dash-kpi-sub">Limite operacional: 83,00 m³</span>
+      </div>
+      <div class="card dash-kpi-card kpi-below">
+        <div class="dash-kpi-top"><small>Uso do caminhão</small><span class="dash-kpi-badge">Carga</span></div>
+        <b id=boUsePct>0%</b>
+        <div class="dash-kpi-bar"><span id=boUseBar style="width:0%"></span></div>
+        <span class="dash-kpi-sub">Meta ideal: 85% a 100%</span>
+      </div>
+      <div class="card dash-kpi-card kpi-normal">
+        <div class="dash-kpi-top"><small>Espaço restante</small><span class="dash-kpi-badge good">Livre</span></div>
+        <b id=boRemainCube>83,00 m³</b>
+        <span id=boRemainSub class="dash-kpi-sub">Disponível até 83 m³</span>
+      </div>
+    </div>
+
+    <div class="bo-toolbar-card">
+      <div class="toolbar bo-toolbar-row">
+        <label class="bo-field"><small>Base de necessidade</small><select id=boScope><option value=WEEK>Programação da semana</option><option value=CONFIRM>Todas programadas + em produção</option><option value=OPEN>Todas as bateladas com data</option></select></label>
+        <label class="bo-field"><small>Semana</small><input id=boWeek type=week></label>
+        <label class="bo-field"><small>Filtrar litragem</small><select id=boSizeFilter><option value="">Todas (5L, 20L, 50L, 200L)</option><option value="5">Somente 5L</option><option value="20">Somente 20L</option><option value="50">Somente 50L</option><option value="200">Somente 200L</option></select></label>
+        <label class="bo-check-pill"><input id=boOnlyActive type=checkbox> Mostrar somente com necessidade ou pedido</label>
+      </div>
+      <div class="bo-toolbar-actions">
+        <div class="bo-actions-left">
+          <label class="filelabel secondary bo-act-btn">Importar estoque CIGAM<input id=boStockFile type=file accept=".csv,.xlsx,.xls,text/csv"></label>
+          <button id=boAutoFill type=button class="secondary bo-act-btn" title="Preenche automaticamente a coluna Comprar em pacotes fechados para cobrir apenas os itens com saldo negativo">Sugerir compra p/ déficit</button>
+          <button id=boClearOrder type=button class="secondary bo-act-btn" title="Zerar todas as quantidades da coluna Comprar">Limpar pedido</button>
+        </div>
+        <div class="bo-actions-right">
+          <button id=boPng type=button class="primary bo-act-btn">Gerar imagem do pedido</button>
+          <button id=boCopy type=button class="secondary bo-act-btn">Copiar pedido</button>
+          <button id=boCsv type=button class="secondary bo-act-btn">Exportar CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="bo-rules-box">
+      <summary>
+        <span><b>Regras ativas do cálculo:</b> Estoque atual − Necessidade = Saldo projetado • Considera <b>A Fazer + semana sem lote</b> • C-TEC CROP 5L usa <b>BRANCA Mod. B</b></span>
+        <span class="bo-rules-more">Ver detalhes ▾</span>
+      </summary>
+      <div class="bo-rules-grid">
+        <div><b>Base de Compras (Sem Lote)</b><small>Soma todas as bateladas <b>A Fazer</b> + bateladas da semana selecionada que ainda não possuem lote. Bateladas com lote ou já em Produção/Análise/Envase/Apontamento não são somadas novamente.</small></div>
+        <div><b>Regra C-TEC CROP 5L</b><small>Todos os produtos da marca C-TEC CROP utilizam bombona <b>5L BRANCA • Modelo B</b>, somada automaticamente inclusive para variantes BOL vinculadas.</small></div>
+        <div><b>Decisão de Compra &amp; Cubagem</b><small>O campo <b>Comprar</b> é sempre decidido por você. Você pode digitar livremente ou usar o botão <b>+Qtd</b> na linha para sugerir pacotes fechados.</small></div>
+      </div>
+    </details>
+    <div id=boUndetailedNote class="bo-undetailed-warn" style="display:none"></div>
+
+    <div class="tablewrap dash-table-wrap bo-table-wrap">
+      <table class="dash-product-table v41-bo-table bo-main-table">
+        <thead>
+          <tr>
+            <th class="col-center">Bombona</th>
+            <th>Cor</th>
+            <th class="col-center">Modelo</th>
+            <th class="col-center">Necessidade</th>
+            <th class="col-center">Estoque atual</th>
+            <th class="col-center">Saldo projetado</th>
+            <th class="col-center">Comprar</th>
+            <th class="col-center">Saldo após pedido</th>
+            <th class="col-center">Un./pacote</th>
+            <th class="col-center">Pacotes equiv.</th>
+            <th class="col-center">Cubagem</th>
+          </tr>
+        </thead>
+        <tbody id=boBody></tbody>
+        <tfoot id=boFoot></tfoot>
+      </table>
+    </div>
+
+    <div class="bo-truck-panel v41-truck">
+      <div class="bo-panel-head">
+        <div><h3>Ocupação do Caminhão</h3><p>Limite operacional: <b>83,00 m³</b> • Capacidade física máxima: <b>84,00 m³</b>.</p></div>
+        <div id=boTruckText></div>
+      </div>
+      <div class="v41-truck-track bo-truck-track"><span id=boTruckBar style="width:0%"></span></div>
+      <div class="bo-truck-scale"><span>0 m³</span><span>25% (20,8 m³)</span><span>50% (41,5 m³)</span><span>75% (62,3 m³)</span><span><b>100% (83 m³)</b></span></div>
+    </div>
+
+    <div class="bo-access-section">
+      <div class="bo-panel-head">
+        <div><h3>Acessórios da Carga — Tampas e Lacres</h3><p>Conferência automática das tampas 20L/50L, tampa 5L Modelo B e lacres de 200L.</p></div>
+        <button id=boCapAutoNoValve type=button class="secondary bo-act-btn" title="Completa automaticamente o campo Tampas sem válvula para bater com o total de bombonas 20L/50L">Completar tampas s/ válvula</button>
+      </div>
+      <div class="bo-access-grid">
+        <div class="bo-acc-card accent-blue">
+          <small>Tampas 20L / 50L necessárias</small>
+          <b id=boCap2050Need>0</b>
+          <span>20L e 50L utilizam o mesmo modelo de tampa.</span>
+        </div>
+        <div class="bo-acc-card accent-slate">
+          <small>Distribuição das tampas 20L / 50L</small>
+          <div class="bo-cap-inputs">
+            <label><span>Com válvula</span><input id=boCapValve type=number min=0 step=1></label>
+            <label><span>Sem válvula</span><input id=boCapNoValve type=number min=0 step=1></label>
+          </div>
+        </div>
+        <div class="bo-acc-card accent-amber">
+          <small>Tampa 5L Modelo B</small>
+          <label class="bo-cap5b-check"><input id=boCap5B type=checkbox> <span>Incluir tampa 5L Mod. B na carga</span></label>
+          <div class="bo-cap5b-qty">Quantidade incluída: <b id=boCap5BQty>0</b></div>
+        </div>
+        <div class="bo-acc-card accent-red">
+          <small>Lacre Vermelho (Bombona 200L)</small>
+          <b id=boSeal200>0</b>
+          <span>Calculado automaticamente: 2 lacres por bombona de 200L.</span>
+        </div>
+      </div>
+      <div id=boCapCheck class="bo-cap-banner ok"></div>
+    </div>
+
+    <div class="viz-panel bo-summary-panel">
+      <div class="viz-head"><div><h3>Resumo do Pedido Escolhido</h3><p>Itens e acessórios prontos para gerar a imagem de envio ou copiar o texto.</p></div><span class="viz-tag">Prévia da Carga</span></div>
+      <div id=boOrderSummary></div>
+    </div>`;
   if(!$('mpHistoryDlg'))document.body.insertAdjacentHTML('beforeend',`<dialog id=mpHistoryDlg><div class=mh><button class=close id=mpHistClose>Fechar</button><b id=mpHistTitle>Matéria-prima</b></div><div class=mb><div id=mpHistSummary class=v41-mp-summary></div><div id=mpHistChart class=v41-mp-chart></div><div class=tablewrap id=mpHistTable></div></div></dialog>`);
   let p=$('batchDate');if(p?.closest('label'))p.closest('label').childNodes[0].nodeValue='Data de produção (opcional)';
   if($('batchStatus'))$('batchStatus').innerHTML='<option>A fazer</option><option>Programada</option><option>Em produção</option><option>Finalizada</option>';
@@ -408,7 +725,7 @@ if($('mpsQ'))$('mpsQ').oninput=renderMPS;if($('mpsLinha'))$('mpsLinha').onchange
 if($('newBatch'))$('newBatch').onclick=()=>openBatch();if($('batchNameFilter'))$('batchNameFilter').oninput=renderBatches;if($('batchSectorFilter'))$('batchSectorFilter').onchange=renderBatches;if($('batchStatusFilter'))$('batchStatusFilter').onchange=renderBatches;
 if($('batchProduct'))$('batchProduct').onchange=()=>{let d=productDensity($('batchProduct').value);$('batchDensity').value=d??'';updateBatchTankOptions();let std=tankStandardFullKg($('batchProduct').value,$('batchTank').value||'');if(std)$('batchKg').value=std;renderBatchDist()};if($('batchFill'))$('batchFill').onclick=fillBatchNeeds;if($('batchSave'))$('batchSave').onclick=saveBatch;
 if($('weekSelect'))$('weekSelect').onchange=()=>{OPS.week=$('weekSelect').value;if($('boWeek'))$('boWeek').value=OPS.week;save();renderWeekly();renderBombonas()};if($('weekSharePng'))$('weekSharePng').onclick=downloadWeeklyPng;if($('weekPrint'))$('weekPrint').onclick=printWeekly;if($('weekCsv'))$('weekCsv').onclick=exportWeeklyCsv;if($('weekCopy'))$('weekCopy').onclick=()=>copyText(weeklyText());
-if($('boWeek'))$('boWeek').onchange=()=>{OPS.week=$('boWeek').value;if($('weekSelect'))$('weekSelect').value=OPS.week;save();renderBombonas()};if($('boScope'))$('boScope').onchange=()=>{OPS.packScope=$('boScope').value;save();renderBombonas()};if($('boCapValve'))$('boCapValve').oninput=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.valve=Math.max(0,N($('boCapValve').value)||0);save();renderBombonas()};if($('boCapNoValve'))$('boCapNoValve').oninput=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.noValve=Math.max(0,N($('boCapNoValve').value)||0);save();renderBombonas()};if($('boCap5B'))$('boCap5B').onchange=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.include5B=$('boCap5B').checked;save();renderBombonas()};if($('boStockFile'))$('boStockFile').onchange=async e=>{let f=e.target.files[0];if(f)await v41BombStockImport(f);e.target.value=''};if($('boPng'))$('boPng').onclick=v41BombPng;if($('boCopy'))$('boCopy').onclick=()=>copyText(bombonaText());if($('boCsv'))$('boCsv').onclick=exportBombCsv;
+if($('boWeek'))$('boWeek').onchange=()=>{OPS.week=$('boWeek').value;if($('weekSelect'))$('weekSelect').value=OPS.week;save();renderBombonas()};if($('boScope'))$('boScope').onchange=()=>{OPS.packScope=$('boScope').value;save();renderBombonas()};if($('boSizeFilter'))$('boSizeFilter').onchange=renderBombonas;if($('boOnlyActive'))$('boOnlyActive').onchange=renderBombonas;if($('boAutoFill'))$('boAutoFill').onclick=()=>{let d=v41BoData();OPS.packOrder=OPS.packOrder||{};d.rows.forEach(r=>{let def=Math.max(0,-r.projected);if(def>0){OPS.packOrder[r.key]=r.units>0?Math.ceil(def/r.units)*r.units:def}});save();renderBombonas()};if($('boClearOrder'))$('boClearOrder').onclick=()=>{if(!confirm('Zerar todas as quantidades da coluna Comprar neste pedido?'))return;OPS.packOrder={};OPS.packCaps={valve:0,noValve:0,include5B:false};save();renderBombonas()};if($('boCapAutoNoValve'))$('boCapAutoNoValve').onclick=()=>{let d=v41BoData();OPS.packCaps=OPS.packCaps||{valve:0,noValve:0,include5B:false};let v=Math.max(0,N(OPS.packCaps.valve)||0);OPS.packCaps.noValve=Math.max(0,d.cap2050-v);save();renderBombonas()};if($('boCapValve'))$('boCapValve').oninput=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.valve=Math.max(0,N($('boCapValve').value)||0);save();renderBombonas()};if($('boCapNoValve'))$('boCapNoValve').oninput=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.noValve=Math.max(0,N($('boCapNoValve').value)||0);save();renderBombonas()};if($('boCap5B'))$('boCap5B').onchange=()=>{OPS.packCaps=OPS.packCaps||{};OPS.packCaps.include5B=$('boCap5B').checked;save();renderBombonas()};if($('boStockFile'))$('boStockFile').onchange=async e=>{let f=e.target.files[0];if(f)await v41BombStockImport(f);e.target.value=''};if($('boPng'))$('boPng').onclick=v41BombPng;if($('boCopy'))$('boCopy').onclick=()=>copyText(bombonaText());if($('boCsv'))$('boCsv').onclick=exportBombCsv;
 if($('mpHistClose'))$('mpHistClose').onclick=()=>$('mpHistoryDlg').close();
 
 v41MaterialSnapshots();save();renderMPS();renderBatches();renderWeekly();renderBombonas();renderMaterials();renderMRP();

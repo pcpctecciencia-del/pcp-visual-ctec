@@ -23,7 +23,7 @@
     </div>
     <div class="nav">
 <button class=active data-p=dashboard>Dashboard</button><button data-p=estoque>Estoque</button><button data-p=pendencias>Pendências</button><button data-p=importacoes>Importações CIGAM</button>
-<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
+<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=analise_sku>Produção por SKU</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
 <main><div class=top><div><h1>PCP Visual</h1><span class=muted>Grupo C-TEC • PCP, programação semanal, MRP, compras e engenharia • V106 Unificado</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button id=topBackup class=secondary>Backup JSON</button><label class="filelabel secondary" style="margin:0;cursor:pointer">Restaurar Backup<input type=file id=topRestore accept=".json,application/json"></label><span id=clock></span></div></div><div class=wrap>
 
 <section id=dashboard class="panel active"><div class=hero><div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><h2>Visão Geral de Estoques</h2><p>Painel interativo de saldos, cobertura e prioridades de reposição. Clique em qualquer cartão, faixa ou linha de produto para filtrar ou abrir a ficha detalhada.</p></div><div id="dashActiveFilterChip" class="dash-active-filter-chip" style="display:none"></div></div></div>
@@ -693,6 +693,111 @@
 </div>
 </section>
 
+<section id=analise_sku class=panel>
+  <div class="hero sku-hero">
+    <div class="imp-hero-top">
+      <div>
+        <h2>Produção por Produto / SKU — Toneladas, Médias e Litragens</h2>
+        <p>Acompanhe quanto cada produto produziu em <b>toneladas por mês</b>, a <b>soma anual</b>, a <b>média mensal</b> e o detalhamento exato de <b>unidades e litragens</b> por apresentação (1L, 5L, 20L, 50L, 200L). Clique em qualquer produto para abrir o Raio-X mês a mês.</p>
+      </div>
+      <div id=skuHeroMeta class="imp-last-meta">Carregando indicadores...</div>
+    </div>
+  </div>
+
+  <div class="sku-controls-card">
+    <div class="sku-controls-row">
+      <label class="sku-field"><small>Ano de análise</small><select id=skuYear></select></label>
+      <label class="sku-field"><small>Escopo das bateladas</small>
+        <select id=skuScope>
+          <option value="DONE">Apontadas / Finalizadas (Realizado)</option>
+          <option value="ALL">Todas com data (Realizado + Programado)</option>
+        </select>
+      </label>
+      <label class="sku-field"><small>Base da média mensal</small>
+        <select id=skuAvgMode>
+          <option value="PLANT_ACTIVE">Meses ativos da fábrica no ano</option>
+          <option value="PROD_ACTIVE">Meses em que o produto rodou</option>
+          <option value="YEAR_12">12 meses (anualizado)</option>
+        </select>
+      </label>
+      <label class="sku-field"><small>Linha / Setor</small><select id=skuLine><option value="">Todas as linhas</option></select></label>
+      <label class="sku-field"><small>Tipo</small>
+        <select id=skuTipo>
+          <option value="">Todos</option>
+          <option value="Próprio">Próprio</option>
+          <option value="Terceirizado">Terceirizado</option>
+        </select>
+      </label>
+      <label class="sku-field"><small>Ordenar por</small>
+        <select id=skuSort>
+          <option value="TON_DESC">Maior volume no ano (t)</option>
+          <option value="AVG_DESC">Maior média mensal (t)</option>
+          <option value="LITERS_DESC">Maior litragem total (L)</option>
+          <option value="BATCH_DESC">Mais bateladas</option>
+          <option value="NAME_ASC">Nome A → Z</option>
+        </select>
+      </label>
+    </div>
+    <div class="sku-controls-row sku-controls-bottom">
+      <div class="sku-search-wrap"><input id=skuQ type=search placeholder="🔍 Buscar produto ou setor (ex.: Tec Clor Premium, Iodo Block, Dorum)..."></div>
+      <div class="sku-view-tabs">
+        <button type=button class="active" data-skuview="resumo">Resumo &amp; Mix de Litragens</button>
+        <button type=button data-skuview="mensal">Matriz Mensal (Jan–Dez em t)</button>
+      </div>
+      <button type=button id=skuCsv class="primary">Exportar Excel / CSV</button>
+    </div>
+  </div>
+
+  <div class="cards sku-kpi-cards">
+    <div class="card dash-kpi-card kpi-total">
+      <div class="dash-kpi-top"><small>Produção total no ano</small><span class="dash-kpi-badge">Volume</span></div>
+      <b id=skuKpiTon>0,00 t</b>
+      <span id=skuKpiTonSub class="dash-kpi-sub">0 kg • 0 bateladas</span>
+    </div>
+    <div class="card dash-kpi-card kpi-normal">
+      <div class="dash-kpi-top"><small>Média mensal global</small><span class="dash-kpi-badge good">Ritmo</span></div>
+      <b id=skuKpiAvg>0,00 t</b>
+      <span id=skuKpiAvgSub class="dash-kpi-sub">Base: 0 meses</span>
+    </div>
+    <div class="card dash-kpi-card kpi-below">
+      <div class="dash-kpi-top"><small>Litragem total envasada</small><span class="dash-kpi-badge warn">Litros</span></div>
+      <b id=skuKpiLiters>0 L</b>
+      <span id=skuKpiLitersSub class="dash-kpi-sub">0 embalagens produzidas</span>
+    </div>
+    <div class="card dash-kpi-card kpi-att">
+      <div class="dash-kpi-top"><small>Produtos com produção</small><span class="dash-kpi-badge">Portfólio</span></div>
+      <b id=skuKpiProds>0</b>
+      <span id=skuKpiProdsSub class="dash-kpi-sub">0 próprios • 0 terceirizados</span>
+    </div>
+    <div class="card dash-kpi-card kpi-terc">
+      <div class="dash-kpi-top"><small>Embalagem líder (litros)</small><span id=skuKpiLeadBadge class="dash-kpi-badge">Mix</span></div>
+      <b id=skuKpiLead>—</b>
+      <span id=skuKpiLeadSub class="dash-kpi-sub">Sem envase no filtro</span>
+    </div>
+  </div>
+
+  <div class="insight-grid sku-insights">
+    <div class="viz-panel">
+      <div class="viz-head"><div><h3>Top 10 Produtos por Volume Produzido (t)</h3><p>Clique em qualquer barra para abrir o detalhamento mensal e por embalagem.</p></div><span class="viz-tag">Ranking anual</span></div>
+      <div id=skuTopChart></div>
+    </div>
+    <div class="viz-panel">
+      <div class="viz-head"><div><h3>Distribuição Global por Embalagem &amp; Litragem</h3><p>Unidades produzidas e litros totais envasados em cada apresentação.</p></div><span class="viz-tag">Mix de envase</span></div>
+      <div id=skuPackMixChart></div>
+    </div>
+  </div>
+
+  <div class="box sku-table-panel">
+    <div class="imp-section-head">
+      <div>
+        <h3>Detalhamento por Produto / SKU</h3>
+        <p>Clique em qualquer linha ou no botão <b>Mês a mês</b> para abrir o Raio-X completo de toneladas mensais, unidades e litragens do produto.</p>
+      </div>
+    </div>
+    <div id=skuTableWrap></div>
+  </div>
+</section>
+
 </div></main><dialog id=batchDlg class=batch-dialog><div class=mh><button class=close id=batchClose>Fechar</button><b id=batchTitle>Nova batelada</b></div><div class=mb>
 <p class=batch-create-help><b>O peso desta batelada é sempre escolhido por você.</b> O padrão do produto/tanque é apenas uma referência visual e nunca substitui o valor informado aqui. Ex.: se hoje serão feitos 2.850 kg, informe 2.850 kg e o sistema usará exatamente esse valor.</p>
 <div class=batch-quick-grid>
@@ -748,6 +853,18 @@
   <div class="v105-sheet-body" id="v105SheetBody"></div>
 </dialog>
 
+  <!-- Modal Raio-X de Producao por Produto / SKU (V118) -->
+<dialog id="skuProdDlg" class="item-detail-dlg sku-prod-dlg">
+  <div class="mh item-dlg-mh">
+    <div class="item-dlg-title-wrap">
+      <b id="skuDlgTitle">Raio-X de Produção</b>
+      <div id="skuDlgBadges" class="item-dlg-badges"></div>
+    </div>
+    <button class="close" id="skuDlgClose">Fechar</button>
+  </div>
+  <div class="mb item-dlg-mb" id="skuDlgBody"></div>
+</dialog>
+
   <!-- ====================================================================
        Camada de Dados e Seeds (Carregamento Sincrono Compativel com file://)
        ==================================================================== -->
@@ -769,6 +886,7 @@
   <script src="src/js/modules/mrp-compras.js"></script>
   <script src="src/js/modules/weekly-bombonas.js"></script>
   <script src="src/js/modules/production-dashboard.js"></script>
+  <script src="src/js/modules/sku-production-analytics.js"></script>
   <script src="src/js/modules/stock-import-init.js"></script>
 
   <!-- ====================================================================

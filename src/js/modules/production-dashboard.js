@@ -786,4 +786,5 @@ function renderProduction(){
       </tr>
     `;
   }
+  try { if (typeof renderSkuAnalytics === 'function') renderSkuAnalytics(); } catch (e) { console.error('SKU Analytics sync', e); }
 }

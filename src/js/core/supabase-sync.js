@@ -206,6 +206,7 @@ function applyRemoteRow(row, sourceLabel = 'nuvem') {
     try { renderWeekly(); } catch (e) { console.error(e); }
     try { renderBombonas(); } catch (e) { console.error(e); }
     try { renderProduction(); } catch (e) { console.error(e); }
+    try { if (typeof renderSkuAnalytics === 'function') renderSkuAnalytics(); } catch (e) { console.error(e); }
 
     const who = row.updated_by || 'Nuvem';
     const when = formatShortTime(row.updated_at);

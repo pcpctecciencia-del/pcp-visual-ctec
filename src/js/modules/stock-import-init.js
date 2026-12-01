@@ -1,7 +1,7 @@
 /**
  * Modulo de Controle de Estoque, Leitor PDF de Pedidos/Material CIGAM, Backup e Inicializacao
  */
-function panel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button[data-p]').forEach(b=>b.classList.toggle('active',b.dataset.p===id));if(id==='importacoes')rh();if(id==='pendencias')renderPendencias();if(id==='mps')renderMPS();if(id==='semanal')renderWeekly();if(id==='bombonas')renderBombonas();if(id==='producao')renderProduction();if(id==='engenharia')renderEngineering();if(id==='materiais')renderMaterials();if(id==='mrp')renderMRP()}
+function panel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button[data-p]').forEach(b=>b.classList.toggle('active',b.dataset.p===id));if(id==='importacoes')rh();if(id==='pendencias')renderPendencias();if(id==='mps')renderMPS();if(id==='semanal')renderWeekly();if(id==='bombonas')renderBombonas();if(id==='producao')renderProduction();if(id==='analise_sku'&&typeof renderSkuAnalytics==='function')renderSkuAnalytics();if(id==='engenharia')renderEngineering();if(id==='materiais')renderMaterials();if(id==='mrp')renderMRP()}
 
 function dashLineTone(linha){
   let u=String(linha||'').toUpperCase();
@@ -326,7 +326,8 @@ async function restoreBackup(file){
   try{renderMRP()}catch(e){console.error('MRP',e)}
   try{renderWeekly()}catch(e){console.error('Semanal',e)}
   try{renderBombonas()}catch(e){console.error('Bombonas',e)}
-  try{renderProduction()}catch(e){console.error('Produção',e)}alert('Backup restaurado com sucesso. As regras atuais foram aplicadas.')
+  try{renderProduction()}catch(e){console.error('Produção',e)}
+  try{if(typeof renderSkuAnalytics==='function')renderSkuAnalytics()}catch(e){console.error('Análise SKU',e)}alert('Backup restaurado com sucesso. As regras atuais foram aplicadas.')
 }
 async function linesPDF(file){
   if(!window.pdfjsLib)throw Error('Leitor PDF não carregou. Verifique a internet.');

@@ -1,6 +1,7 @@
 /**
- * Modulo de Autenticacao (Supabase Auth), Controle de Perfil (Admin / PCP2)
- * e Sincronizacao em Nuvem Multi-Usuario com Merge Inteligente Anti-Conflito (CAS + Broadcast).
+ * Modulo de Autenticacao (Supabase Auth), Controle de Perfil (Admin / PCP2 / Qualidade)
+ * e Sincronizacao em Nuvem Multi-Usuario (3+ acessos simultaneos) com Merge 3-Vias por Campo,
+ * CAS Atomico com Jitter, Broadcast Coalescido e Renderizacao Somente da Aba Ativa.
  */
 (function () {
   'use strict';
@@ -19,12 +20,17 @@
 
   // Estado de sessao (SOMENTE em memoria — exige login a cada abertura/atualizacao da pagina)
   let authSession = null;
-  let authProfile = null; // { email, role, displayName, allowedTabs }
+  let authProfile = null; // { id, email, role, displayName, allowedTabs }
 
   // Estado de sincronizacao e controle de conflitos
   let isApplyingRemote = false;
   let isPushing = false;
+  let isPulling = false;
+  let isPollingTick = false;
   let pendingPush = false;
+  let queuedPull = false;
+  let queuedPullForce = false;
+  let pullCoalesceTimer = null;
   let pushTimer = null;
   let retryTimer = null;
   let retryAttempts = 0;
@@ -33,14 +39,21 @@
   let localRevision = 0;
   let lastRemoteRow = null;
 
-  // Rastreador de alteracoes locais desde a ultima revisao sincronizada (para merge sem sobrescrita)
-  let syncedBatchMap = new Map(); // id -> JSON string
-  let localDirtyBatchIds = new Set();
-  let localDeletedBatches = {}; // id -> timestamp ms
+  // Abas off-screen pendentes de re-renderizacao (evita travamento em atualizacoes remotas)
+  let dirtyTabs = new Set();
+
+  // Rastreador de alteracoes locais desde a ultima revisao sincronizada (para merge 3-vias sem sobrescrita)
+  let syncedBatchMap = new Map();    // id -> JSON string
+  let syncedBatchObjMap = new Map(); // id -> objeto clone da ultima revisao sincronizada
+  let syncedMpsPlansJson = '';       // snapshot de items/plans/masterPlans
+  let syncedWorkdaysJson = '';       // snapshot de OPS.weekWorkdays
+  let localDirtyBatchTs = new Map(); // id -> timestamp ms da ultima edicao local
+  let localDeletedBatches = {};      // id -> timestamp ms da exclusao local
   let localDirtyAreas = {
     dados: false,
     importacoes: false,
     mpsPlans: false,
+    weekWorkdays: false,
     mp: false,
     ops: false
   };
@@ -61,6 +74,13 @@
 
   function isRestrictedUser() {
     return Boolean(authProfile && authProfile.role !== 'admin');
+  }
+
+  function getRoleMeta(role) {
+    const r = String(role || '').toLowerCase();
+    if (r === 'admin') return { short: 'Admin', long: 'Administrador', cls: 'admin' };
+    if (r === 'qualidade') return { short: 'Qualidade', long: 'Qualidade', cls: 'qual' };
+    return { short: 'Operação', long: 'Operação', cls: 'oper' };
   }
 
   function isTabAllowed(tabId) {
@@ -86,6 +106,11 @@
     sbClient.auth.onAuthStateChange((_event, session) => {
       if (session && session.access_token) {
         authSession = session;
+        try {
+          if (sbClient?.realtime && typeof sbClient.realtime.setAuth === 'function') {
+            sbClient.realtime.setAuth(session.access_token);
+          }
+        } catch (e) {}
       }
     });
     return sbClient;
@@ -102,9 +127,10 @@
     const appMeta = user?.app_metadata || {};
     const role = String(appMeta.role || 'pcp2').toLowerCase();
     const displayName = String(appMeta.display_name || (user?.email || '').split('@')[0] || 'PCP').toUpperCase();
-    const allowedTabs = Array.isArray(appMeta.allowed_tabs)
-      ? appMeta.allowed_tabs
-      : (role === 'admin' ? ['*'] : ['dashboard', 'mps', 'semanal']);
+    const defaultTabs = role === 'admin'
+      ? ['*']
+      : (role === 'qualidade' ? ['dashboard', 'semanal'] : ['dashboard', 'mps', 'semanal']);
+    const allowedTabs = Array.isArray(appMeta.allowed_tabs) ? appMeta.allowed_tabs : defaultTabs;
     return {
       id: user?.id || '',
       email: user?.email || '',
@@ -153,18 +179,73 @@
     }
   }
 
-  // Guarda de navegacao: impede usuario restrito (PCP2) de acessar qualquer aba nao liberada
+  function renderPanelById(tabId) {
+    try {
+      if (tabId === 'dashboard' || tabId === 'estoque') {
+        if (typeof render === 'function') render();
+      } else if (tabId === 'pendencias') {
+        if (typeof renderPendencias === 'function') renderPendencias();
+        else if (typeof render === 'function') render();
+      } else if (tabId === 'importacoes') {
+        if (typeof rh === 'function') rh();
+      } else if (tabId === 'mps') {
+        if (typeof renderMPS === 'function') renderMPS();
+        if (typeof renderBatches === 'function') renderBatches();
+      } else if (tabId === 'semanal') {
+        if (typeof renderWeekly === 'function') renderWeekly();
+      } else if (tabId === 'bombonas') {
+        if (typeof renderBombonas === 'function') renderBombonas();
+      } else if (tabId === 'producao') {
+        if (typeof renderProduction === 'function') renderProduction();
+      } else if (tabId === 'analise_sku') {
+        if (typeof renderSkuAnalytics === 'function') renderSkuAnalytics();
+      } else if (tabId === 'engenharia') {
+        if (typeof renderEngineering === 'function') renderEngineering();
+      } else if (tabId === 'materiais') {
+        if (typeof renderMaterials === 'function') renderMaterials();
+      } else if (tabId === 'mrp') {
+        if (typeof renderMRP === 'function') renderMRP();
+      } else if (typeof render === 'function') {
+        render();
+      }
+    } catch (e) {
+      console.error('renderPanelById', tabId, e);
+    }
+  }
+
+  function renderActiveTabOnly() {
+    const activeId = document.querySelector('.panel.active')?.id || 'dashboard';
+    const allTabs = ['dashboard', 'estoque', 'pendencias', 'importacoes', 'mps', 'semanal', 'bombonas', 'producao', 'analise_sku', 'engenharia', 'materiais', 'parametros_mp', 'mrp'];
+    allTabs.forEach(t => {
+      if (t !== activeId) dirtyTabs.add(t);
+    });
+    dirtyTabs.delete(activeId);
+    renderPanelById(activeId);
+  }
+
+  // Guarda de navegacao: impede usuario restrito (PCP2 / QUALIDADE) de acessar qualquer aba nao liberada
+  // e atualiza sob demanda abas que receberam atualizacao remota enquanto estavam em segundo plano
   function installNavigationGuard() {
     if (window.__pcpAuthNavGuardInstalled) return;
     window.__pcpAuthNavGuardInstalled = true;
     const prevPanel = window.panel || panel;
     if (typeof prevPanel === 'function') {
       const guardedPanel = function (id) {
-        if (authProfile && !isTabAllowed(id)) {
-          const fallback = (authProfile.allowedTabs && authProfile.allowedTabs[0]) || 'dashboard';
-          return prevPanel.call(this, fallback);
+        let targetId = id;
+        if (authProfile && !isTabAllowed(targetId)) {
+          targetId = (authProfile.allowedTabs && authProfile.allowedTabs[0]) || 'dashboard';
         }
-        return prevPanel.apply(this, arguments);
+        const res = prevPanel.call(this, targetId);
+        if (dirtyTabs.has(targetId)) {
+          dirtyTabs.delete(targetId);
+          // panel() ja chama o render da maioria das abas; garantir dashboard/estoque/bateladas atualizados
+          if (targetId === 'dashboard' || targetId === 'estoque') {
+            try { if (typeof render === 'function') render(); } catch (e) {}
+          } else if (targetId === 'mps') {
+            try { if (typeof renderBatches === 'function') renderBatches(); } catch (e) {}
+          }
+        }
+        return res;
       };
       window.panel = guardedPanel;
       try { panel = guardedPanel; } catch (e) {}
@@ -182,7 +263,7 @@
       btn.disabled = !ok;
     });
 
-    // Ocultar acoes administrativas (Backup / Restaurar / Importar CIGAM) para PCP2
+    // Ocultar acoes administrativas (Backup / Restaurar / Importar CIGAM) para perfis restritos
     const topBackup = document.getElementById('topBackup');
     if (topBackup) topBackup.style.display = restricted ? 'none' : '';
     const topRestore = document.getElementById('topRestore');
@@ -192,14 +273,16 @@
     const goImp = document.getElementById('goImp');
     if (goImp) goImp.style.display = restricted ? 'none' : '';
 
-    // Se a aba ativa atual nao e permitida, redirecionar para dashboard
+    // Se a aba ativa atual nao e permitida, redirecionar para a primeira aba liberada
     const activePanel = document.querySelector('.panel.active');
     if (activePanel && !isTabAllowed(activePanel.id)) {
       const fallback = (authProfile?.allowedTabs && authProfile.allowedTabs[0]) || 'dashboard';
       if (typeof panel === 'function') panel(fallback);
     }
 
-    document.body.classList.toggle('role-pcp2', restricted);
+    document.body.classList.toggle('role-restricted', restricted);
+    document.body.classList.toggle('role-pcp2', authProfile?.role === 'pcp2');
+    document.body.classList.toggle('role-qualidade', authProfile?.role === 'qualidade');
     document.body.classList.toggle('role-admin', !restricted);
   }
 
@@ -213,16 +296,15 @@
       bar.className = 'cloud-sync-bar';
       topRight.prepend(bar);
     }
-    const roleLabel = authProfile?.role === 'admin' ? 'Admin' : 'Operação';
-    const roleClass = authProfile?.role === 'admin' ? 'admin' : 'oper';
+    const roleMeta = getRoleMeta(authProfile?.role);
     const userDisplay = authProfile ? authProfile.displayName : 'Desconectado';
 
     bar.innerHTML = `
       <span id="cloudSyncDot" class="cloud-dot"></span>
       <span id="cloudSyncText" class="cloud-text">Conectando nuvem...</span>
       <span class="cloud-sep">|</span>
-      <span class="cloud-user-chip ${roleClass}" title="Usuário autenticado (${escHtml(authProfile?.email || '')})">
-        <b>${escHtml(userDisplay)}</b><small>${roleLabel}</small>
+      <span class="cloud-user-chip ${roleMeta.cls}" title="Usuário autenticado (${escHtml(authProfile?.email || '')})">
+        <b>${escHtml(userDisplay)}</b><small>${roleMeta.short}</small>
       </span>
       <button id="cloudSyncBtn" type="button" class="cloud-mini-btn" title="Buscar atualizações da nuvem agora">Sincronizar</button>
       <button id="cloudPwdBtn" type="button" class="cloud-mini-btn" title="Alterar sua senha de acesso">Senha</button>
@@ -240,8 +322,9 @@
   function openPasswordDialog() {
     const dlg = document.getElementById('pwdChangeDlg');
     if (!dlg || !authProfile) return;
+    const roleMeta = getRoleMeta(authProfile.role);
     const badge = document.getElementById('pwdUserBadge');
-    if (badge) badge.textContent = `${authProfile.displayName} (${authProfile.role === 'admin' ? 'Administrador' : 'Operação'})`;
+    if (badge) badge.textContent = `${authProfile.displayName} (${roleMeta.long})`;
     const n1 = document.getElementById('pwdNewInput');
     const n2 = document.getElementById('pwdConfirmInput');
     const msg = document.getElementById('pwdMsgBox');
@@ -331,16 +414,34 @@
     return openDialogs.length > 0;
   }
 
-  // Snapshot das bateladas sincronizadas para detectar EXATAMENTE quais bateladas este usuario alterou/excluiu
-  function rebuildSyncedBatchSnapshot(batches) {
-    syncedBatchMap = new Map();
-    (Array.isArray(batches) ? batches : []).forEach(b => {
-      if (!b || !b.id) return;
-      syncedBatchMap.set(String(b.id), JSON.stringify(b));
+  function snapshotMpsPlans(mpsObj) {
+    return JSON.stringify({
+      items: mpsObj?.items || {},
+      plans: mpsObj?.plans || {},
+      masterPlans: mpsObj?.masterPlans || {}
     });
   }
 
-  function trackLocalBatchMutations() {
+  function snapshotWeekWorkdays(opsObj) {
+    return JSON.stringify(opsObj?.weekWorkdays || {});
+  }
+
+  // Snapshot das bateladas sincronizadas para detectar EXATAMENTE quais bateladas e campos este usuario alterou/excluiu
+  function rebuildSyncedSnapshots(mpsObj, opsObj) {
+    const batches = Array.isArray(mpsObj?.batches) ? mpsObj.batches : [];
+    syncedBatchMap = new Map();
+    syncedBatchObjMap = new Map();
+    batches.forEach(b => {
+      if (!b || !b.id) return;
+      const id = String(b.id);
+      syncedBatchMap.set(id, JSON.stringify(b));
+      syncedBatchObjMap.set(id, structuredClone(b));
+    });
+    syncedMpsPlansJson = snapshotMpsPlans(mpsObj);
+    syncedWorkdaysJson = snapshotWeekWorkdays(opsObj);
+  }
+
+  function trackLocalMutations() {
     const now = Date.now();
     const who = getUserName();
     const curBatches = Array.isArray(MPS?.batches) ? MPS.batches : [];
@@ -356,7 +457,7 @@
       if (prev !== serialized) {
         b.updatedAt = now;
         b.updatedBy = who;
-        localDirtyBatchIds.add(id);
+        localDirtyBatchTs.set(id, now);
       }
     });
 
@@ -369,16 +470,79 @@
       }
     });
 
-    localDirtyAreas.mpsPlans = true;
-    localDirtyAreas.ops = true;
+    if (snapshotMpsPlans(MPS) !== syncedMpsPlansJson) {
+      localDirtyAreas.mpsPlans = true;
+    }
+    if (snapshotWeekWorkdays(OPS) !== syncedWorkdaysJson) {
+      localDirtyAreas.weekWorkdays = true;
+    }
+
     if (!isRestrictedUser()) {
       localDirtyAreas.dados = true;
       localDirtyAreas.importacoes = true;
       localDirtyAreas.mp = true;
+      localDirtyAreas.ops = true;
     }
   }
 
-  // Merge inteligente de bateladas + planos + catalogo para impedir sobrescrita entre usuarios simultaneos
+  function hasPendingRestrictedChanges() {
+    return (
+      localDirtyBatchTs.size > 0 ||
+      Object.keys(localDeletedBatches).length > 0 ||
+      localDirtyAreas.mpsPlans ||
+      localDirtyAreas.weekWorkdays
+    );
+  }
+
+  function isPlainObject(v) {
+    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  }
+
+  // Merge 3-vias por campo: se Usuario A mudou a Etapa e Usuario B mudou o Lote na mesma batelada, AMBOS sobrevivem!
+  function mergeObject3Way(baseObj, localObj, remoteObj, lTs, rTs, depth = 0) {
+    const base = isPlainObject(baseObj) ? baseObj : {};
+    const loc = isPlainObject(localObj) ? localObj : {};
+    const rem = isPlainObject(remoteObj) ? remoteObj : {};
+    const keys = new Set([...Object.keys(base), ...Object.keys(loc), ...Object.keys(rem)]);
+    const out = {};
+
+    keys.forEach(k => {
+      if (depth === 0 && (k === 'updatedAt' || k === 'updatedBy')) {
+        out[k] = lTs >= rTs ? loc[k] : rem[k];
+        return;
+      }
+      const bVal = base[k];
+      const lVal = loc[k];
+      const rVal = rem[k];
+      const bStr = JSON.stringify(bVal);
+      const lStr = JSON.stringify(lVal);
+      const rStr = JSON.stringify(rVal);
+
+      if (lStr === rStr) {
+        if (lVal !== undefined) out[k] = structuredClone(lVal);
+      } else if (lStr !== bStr && rStr === bStr) {
+        // Apenas este usuario alterou este campo
+        if (lVal !== undefined) out[k] = structuredClone(lVal);
+      } else if (rStr !== bStr && lStr === bStr) {
+        // Apenas outro colega alterou este campo
+        if (rVal !== undefined) out[k] = structuredClone(rVal);
+      } else {
+        // Ambos alteraram o mesmo campo
+        if (depth < 2 && isPlainObject(lVal) && isPlainObject(rVal)) {
+          out[k] = mergeObject3Way(bVal, lVal, rVal, lTs, rTs, depth + 1);
+        } else {
+          const winner = lTs >= rTs ? lVal : rVal;
+          if (winner !== undefined) out[k] = structuredClone(winner);
+        }
+      }
+    });
+
+    out.updatedAt = Math.max(Number(lTs) || 0, Number(rTs) || 0) || Date.now();
+    out.updatedBy = lTs >= rTs ? (loc.updatedBy || rem.updatedBy || getUserName()) : (rem.updatedBy || loc.updatedBy || 'Nuvem');
+    return out;
+  }
+
+  // Merge inteligente de bateladas + planos + catalogo para impedir sobrescrita entre 3+ usuarios simultaneos
   function mergeMpsState(localMps, remoteMps) {
     const lMps = localMps && typeof localMps === 'object' ? structuredClone(localMps) : { items: {}, plans: {}, masterPlans: {}, batches: [], deletedBatches: {} };
     const rMps = remoteMps && typeof remoteMps === 'object' ? structuredClone(remoteMps) : { items: {}, plans: {}, masterPlans: {}, batches: [], deletedBatches: {} };
@@ -396,7 +560,7 @@
       });
     });
 
-    // 2) Mesclar bateladas individualmente pelo ID + updatedAt + localDirtyBatchIds
+    // 2) Mesclar bateladas individualmente pelo ID + 3-vias por campo
     const remoteById = new Map();
     (Array.isArray(rMps.batches) ? rMps.batches : []).forEach(b => {
       if (b && b.id) remoteById.set(String(b.id), b);
@@ -412,6 +576,7 @@
     allIds.forEach(id => {
       const rb = remoteById.get(id);
       const lb = localById.get(id);
+      const base = syncedBatchObjMap.get(id) || null;
       const delTs = Number(mergedDeleted[id] || 0);
       const rTs = Number(rb?.updatedAt || rb?.createdAt || 0);
       const lTs = Number(lb?.updatedAt || lb?.createdAt || 0);
@@ -420,32 +585,32 @@
       if (delTs > 0 && delTs >= Math.max(rTs, lTs)) return;
 
       if (rb && !lb) {
-        // Batelada criada/atualizada pelo outro colega -> preservar!
+        // Batelada criada/atualizada por outro colega -> preservar!
         mergedBatches.push(rb);
       } else if (lb && !rb) {
         // Batelada criada localmente -> preservar!
         mergedBatches.push(lb);
       } else if (rb && lb) {
-        // Existe nos dois lados: quem editou localmente tem prioridade se esta batelada estiver marcada como dirty e for >= remota
-        const isDirtyLocal = localDirtyBatchIds.has(id);
-        if (isDirtyLocal && lTs >= rTs) {
-          mergedBatches.push(lb);
-        } else if (!isDirtyLocal) {
+        const isDirtyLocal = localDirtyBatchTs.has(id);
+        if (!isDirtyLocal) {
           // Este usuario NAO mexeu nesta batelada -> adotar versao remota do colega!
           mergedBatches.push(rb);
+        } else if (base) {
+          // Este usuario mexeu E temos o snapshot base -> merge 3-vias campo a campo!
+          mergedBatches.push(mergeObject3Way(base, lb, rb, lTs, rTs, 0));
         } else {
-          // Ambos mexeram na mesma batelada -> vence o timestamp mais recente
+          // Fallback sem base: vence o timestamp mais recente
           mergedBatches.push(lTs >= rTs ? lb : rb);
         }
       }
     });
 
-    // 3) Mesclar planos mensais e itens do PMP
+    // 3) Mesclar planos mensais e itens do PMP somente se este usuario realmente alterou planos
     const mergeNestedObj = (rem, loc) => {
       const out = structuredClone(rem && typeof rem === 'object' ? rem : {});
-      if (loc && typeof loc === 'object') {
+      if (localDirtyAreas.mpsPlans && loc && typeof loc === 'object') {
         Object.entries(loc).forEach(([k, v]) => {
-          if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object') {
+          if (isPlainObject(v) && isPlainObject(out[k])) {
             out[k] = Object.assign({}, out[k], v);
           } else if (v !== undefined) {
             out[k] = v;
@@ -476,7 +641,6 @@
         byItem.set(lx.item, structuredClone(lx));
         return;
       }
-      // Preserva a versao com historico mais completo ou leitura mais recente
       const lLen = Array.isArray(lx.hist) ? lx.hist.length : 0;
       const rLen = Array.isArray(rx.hist) ? rx.hist.length : 0;
       if (lLen >= rLen) {
@@ -490,9 +654,16 @@
     if (!row || !Array.isArray(row.dados)) return;
     isApplyingRemote = true;
     try {
+      const previousLocalWeek = initialPullDone ? ($('weekSelect')?.value || OPS?.week || '') : '';
       lastRemoteRow = structuredClone(row);
 
-      if (preserveLocalDirty && (localDirtyBatchIds.size > 0 || Object.keys(localDeletedBatches).length > 0)) {
+      const hasLocalBatchOrPlanWork = preserveLocalDirty && (
+        localDirtyBatchTs.size > 0 ||
+        Object.keys(localDeletedBatches).length > 0 ||
+        localDirtyAreas.mpsPlans
+      );
+
+      if (hasLocalBatchOrPlanWork) {
         MPS = mergeMpsState(MPS, row.mps);
       } else {
         MPS = row.mps && typeof row.mps === 'object' ? structuredClone(row.mps) : { items: {}, batches: [] };
@@ -502,7 +673,17 @@
       H = Array.isArray(row.importacoes) ? structuredClone(row.importacoes) : [];
       BATCH_REFS = row.batch_refs && typeof row.batch_refs === 'object' ? structuredClone(row.batch_refs) : BATCH_REFS;
       MP = row.mp && typeof row.mp === 'object' ? structuredClone(row.mp) : MP;
-      OPS = row.ops && typeof row.ops === 'object' ? structuredClone(row.ops) : OPS;
+
+      const remoteOps = row.ops && typeof row.ops === 'object' ? structuredClone(row.ops) : {};
+      const localWorkdays = localDirtyAreas.weekWorkdays && OPS?.weekWorkdays ? structuredClone(OPS.weekWorkdays) : null;
+      OPS = remoteOps;
+      if (localWorkdays) {
+        OPS.weekWorkdays = Object.assign({}, OPS.weekWorkdays || {}, localWorkdays);
+      }
+      // Manter a semana visualizada localmente por cada usuario para a tela nao pular quando outro colega trocar de semana
+      if (previousLocalWeek) {
+        OPS.week = previousLocalWeek;
+      }
 
       if (!OPS.density) OPS.density = {};
       if (!OPS.packStock) OPS.packStock = {};
@@ -557,13 +738,13 @@
       localStorage.setItem(REV_KEY, String(localRevision));
 
       if (!preserveLocalDirty) {
-        rebuildSyncedBatchSnapshot(MPS.batches);
-        localDirtyBatchIds.clear();
+        rebuildSyncedSnapshots(MPS, OPS);
+        localDirtyBatchTs.clear();
         localDeletedBatches = {};
-        localDirtyAreas = { dados: false, importacoes: false, mpsPlans: false, mp: false, ops: false };
+        localDirtyAreas = { dados: false, importacoes: false, mpsPlans: false, weekWorkdays: false, mp: false, ops: false };
       }
 
-      // Atualizar seletores e telas
+      // Atualizar seletores leves
       const ls = [...new Set(D.map(x => x.linha).filter(Boolean))].sort();
       ['linha', 'stockLine'].forEach(id => {
         if ($(id)) {
@@ -581,18 +762,8 @@
       if ($('weekSelect')) $('weekSelect').value = OPS.week;
       if ($('boWeek')) $('boWeek').value = OPS.week;
 
-      try { render(); } catch (e) { console.error(e); }
-      try { renderBatches(); } catch (e) { console.error(e); }
-      try { renderWeekly(); } catch (e) { console.error(e); }
-      if (!isRestrictedUser()) {
-        try { renderEngineering(); } catch (e) { console.error(e); }
-        try { renderMaterials(); } catch (e) { console.error(e); }
-        try { renderMRP(); } catch (e) { console.error(e); }
-        try { renderBombonas(); } catch (e) { console.error(e); }
-        try { renderProduction(); } catch (e) { console.error(e); }
-        try { if (typeof renderSkuAnalytics === 'function') renderSkuAnalytics(); } catch (e) { console.error(e); }
-      }
-
+      // Renderizar APENAS a aba ativa para manter fluidez instantanea mesmo com 3+ usuarios conectados
+      renderActiveTabOnly();
       applyRolePermissions();
 
       const who = row.updated_by || 'Nuvem';
@@ -610,13 +781,31 @@
     }
   }
 
+  // Coalesce multiplas notificacoes (broadcast + postgres_changes + polling) em um unico pull leve
+  function requestCoalescedPull(force = true, delayMs = 150) {
+    if (force) queuedPullForce = true;
+    if (pullCoalesceTimer) clearTimeout(pullCoalesceTimer);
+    pullCoalesceTimer = setTimeout(() => {
+      pullCoalesceTimer = null;
+      const shouldForce = queuedPullForce;
+      queuedPullForce = false;
+      pullFromCloud(shouldForce);
+    }, delayMs);
+  }
+
   async function pullFromCloud(force = false) {
+    if (isAutomatedTestEnv() || !getAccessToken()) return;
+    if (!force && isDialogEditing()) {
+      deferredRemotePull = true;
+      return;
+    }
+    if (isPulling) {
+      queuedPull = true;
+      if (force) queuedPullForce = true;
+      return;
+    }
+    isPulling = true;
     try {
-      if (isAutomatedTestEnv() || !getAccessToken()) return;
-      if (!force && isDialogEditing()) {
-        deferredRemotePull = true;
-        return;
-      }
       setCloudStatus('syncing', 'Sincronizando nuvem...');
       const rows = await restFetch(`pcp_cloud_state?id=eq.${STATE_ROW_ID}&select=*`);
       if (!Array.isArray(rows) || !rows.length) {
@@ -627,7 +816,10 @@
       const row = rows[0];
       const remoteRev = Number(row.revision || 1);
       if (force || remoteRev !== localRevision || !initialPullDone) {
-        const hasPendingLocal = Boolean(pushTimer || pendingPush || localDirtyBatchIds.size > 0);
+        const hasPendingLocal = Boolean(
+          pushTimer || pendingPush || isPushing ||
+          localDirtyBatchTs.size > 0 || Object.keys(localDeletedBatches).length > 0
+        );
         applyRemoteRow(row, force ? 'realtime' : 'pull', hasPendingLocal);
       } else {
         const when = formatShortTime(row.updated_at);
@@ -638,6 +830,14 @@
     } catch (err) {
       console.warn('Falha ao buscar estado na nuvem:', err);
       setCloudStatus('error', 'Sem conexão com a nuvem — tente Sincronizar');
+    } finally {
+      isPulling = false;
+      if (queuedPull) {
+        const nextForce = queuedPullForce;
+        queuedPull = false;
+        queuedPullForce = false;
+        setTimeout(() => pullFromCloud(nextForce), 120);
+      }
     }
   }
 
@@ -658,10 +858,13 @@
     const base = remoteBaseRow || lastRemoteRow;
 
     if (restricted && base) {
-      // PCP2 so altera MPS (bateladas/PMP mesclados) e a semana ativa; nunca sobrescreve dados/importacoes/engenharia/MP
+      // Usuarios restritos (PCP2 / QUALIDADE) so enviam MPS mesclado 3-vias e weekWorkdays se alterado;
+      // nunca sobrescrevem dados/importacoes/engenharia/MP nem a semana ativa dos outros colegas
       const mergedMps = mergeMpsState(MPS, base.mps);
-      const mergedOps = structuredClone(base.ops && typeof base.ops === 'object' ? base.ops : OPS);
-      if (OPS?.week) mergedOps.week = OPS.week;
+      const mergedOps = structuredClone(base.ops && typeof base.ops === 'object' ? base.ops : {});
+      if (localDirtyAreas.weekWorkdays && OPS?.weekWorkdays) {
+        mergedOps.weekWorkdays = Object.assign({}, mergedOps.weekWorkdays || {}, OPS.weekWorkdays);
+      }
       return {
         mps: mergedMps,
         ops: mergedOps,
@@ -672,11 +875,13 @@
       };
     }
 
-    // Admin: se houve alteracao remota no meio tempo, mescla MPS e protege bateladas editadas pelo PCP2
+    // Admin: se houve alteracao remota no meio tempo, mescla MPS 3-vias protegendo bateladas de PCP2 e QUALIDADE
     const finalMps = remoteBaseRow ? mergeMpsState(MPS, remoteBaseRow.mps) : MPS;
     const finalDados = remoteBaseRow ? mergeDadosIfAdmin(D, remoteBaseRow.dados) : D;
     const finalOps = remoteBaseRow
-      ? Object.assign({}, remoteBaseRow.ops || {}, OPS || {})
+      ? Object.assign({}, remoteBaseRow.ops || {}, OPS || {}, {
+          weekWorkdays: Object.assign({}, remoteBaseRow.ops?.weekWorkdays || {}, OPS?.weekWorkdays || {})
+        })
       : OPS;
 
     return {
@@ -696,8 +901,19 @@
     };
   }
 
+  function waitMs(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   async function pushToCloudNow(reasonLabel) {
     if (isAutomatedTestEnv() || !getAccessToken() || !initialPullDone || isApplyingRemote) return;
+    if (isRestrictedUser() && !hasPendingRestrictedChanges()) {
+      // Mudanca apenas de visualizacao local (ex.: trocar semana no filtro) nao gera gravacao desnecessaria
+      const who = lastRemoteRow?.updated_by || getUserName();
+      const when = formatShortTime(lastRemoteRow?.updated_at);
+      setCloudStatus('online', `Nuvem On • Rev #${localRevision} (${who}${when ? ' às ' + when : ''})`);
+      return;
+    }
     if (isPushing) {
       pendingPush = true;
       return;
@@ -705,10 +921,16 @@
     isPushing = true;
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
 
+    // Fotografar exatamente quais alteracoes entraram neste envio (protege edicoes feitas durante o upload)
+    const pushedBatchTs = new Map(localDirtyBatchTs);
+    const pushedDeleted = Object.assign({}, localDeletedBatches);
+    const pushedMpsPlansJson = snapshotMpsPlans(MPS);
+    const pushedWorkdaysJson = snapshotWeekWorkdays(OPS);
+
     try {
       setCloudStatus('syncing', 'Salvando na nuvem...');
       const user = reasonLabel || getUserName();
-      const MAX_CAS_TRIES = 4;
+      const MAX_CAS_TRIES = 7;
       let remoteConflictRow = null;
       let savedRow = null;
 
@@ -727,16 +949,14 @@
 
         if (Array.isArray(updated) && updated.length > 0) {
           savedRow = updated[0];
-          // Se houve merge com alteracoes do colega, atualizar a tela local com o resultado consolidado
+          // Se houve merge com alteracoes de outro colega, atualizar a tela ativa com o resultado consolidado
           if (remoteConflictRow) {
             isApplyingRemote = true;
             try {
               MPS = structuredClone(savedRow.mps || bodyObj.mps);
               if (!isRestrictedUser() && Array.isArray(savedRow.dados)) D = sanitizeData(structuredClone(savedRow.dados));
               origSave();
-              try { render(); } catch (e) {}
-              try { renderBatches(); } catch (e) {}
-              try { renderWeekly(); } catch (e) {}
+              renderActiveTabOnly();
             } finally {
               isApplyingRemote = false;
             }
@@ -744,8 +964,8 @@
           break;
         }
 
-        // Conflito detectado (outro usuario salvou uma revisao mais nova!): buscar e mesclar sem perder nada
-        setCloudStatus('syncing', 'Mesclando alterações simultâneas...');
+        // Conflito detectado (outro dos 3 usuarios salvou uma revisao mais nova!): buscar e mesclar 3-vias sem perder nada
+        setCloudStatus('syncing', `Mesclando alterações simultâneas (${attempt}/${MAX_CAS_TRIES})...`);
         const latestRows = await restFetch(`pcp_cloud_state?id=eq.${STATE_ROW_ID}&select=*`);
         if (!Array.isArray(latestRows) || !latestRows.length) {
           if (!isRestrictedUser()) {
@@ -761,6 +981,9 @@
         remoteConflictRow = latestRows[0];
         localRevision = Number(remoteConflictRow.revision || expectedRev);
         lastRemoteRow = structuredClone(remoteConflictRow);
+
+        // Pequeno jitter aleatorio (80-280ms) para evitar colisao repetida entre 3 acessos simultaneos
+        await waitMs(80 + Math.floor(Math.random() * 200));
       }
 
       if (!savedRow) {
@@ -770,10 +993,33 @@
       lastRemoteRow = structuredClone(savedRow);
       localRevision = Number(savedRow.revision || (localRevision + 1));
       localStorage.setItem(REV_KEY, String(localRevision));
-      rebuildSyncedBatchSnapshot(MPS.batches);
-      localDirtyBatchIds.clear();
-      localDeletedBatches = {};
-      localDirtyAreas = { dados: false, importacoes: false, mpsPlans: false, mp: false, ops: false };
+      rebuildSyncedSnapshots(savedRow.mps || MPS, savedRow.ops || OPS);
+
+      // Limpar APENAS o que foi efetivamente salvo neste envio (se o usuario editou algo durante o upload, permanece marcado!)
+      pushedBatchTs.forEach((ts, id) => {
+        if (localDirtyBatchTs.get(id) === ts) {
+          localDirtyBatchTs.delete(id);
+        }
+      });
+      Object.entries(pushedDeleted).forEach(([id, ts]) => {
+        if (localDeletedBatches[id] === ts) {
+          delete localDeletedBatches[id];
+        }
+      });
+      if (snapshotMpsPlans(MPS) === pushedMpsPlansJson) localDirtyAreas.mpsPlans = false;
+      if (snapshotWeekWorkdays(OPS) === pushedWorkdaysJson) localDirtyAreas.weekWorkdays = false;
+      if (!isRestrictedUser()) {
+        localDirtyAreas.dados = false;
+        localDirtyAreas.importacoes = false;
+        localDirtyAreas.mp = false;
+        localDirtyAreas.ops = false;
+      }
+
+      // Se novas edicoes ocorreram enquanto este upload estava em andamento, agendar novo envio imediatamente
+      if (localDirtyBatchTs.size > 0 || Object.keys(localDeletedBatches).length > 0) {
+        pendingPush = true;
+      }
+
       retryAttempts = 0;
 
       const when = formatShortTime(savedRow.updated_at || new Date().toISOString());
@@ -782,7 +1028,7 @@
     } catch (err) {
       console.error('Erro ao salvar na nuvem:', err);
       retryAttempts++;
-      const delay = Math.min(12000, 2500 * retryAttempts);
+      const delay = Math.min(12000, 2000 * retryAttempts);
       setCloudStatus('error', `Falha ao salvar • Tentando novamente em ${Math.round(delay / 1000)}s...`);
       retryTimer = setTimeout(() => {
         retryTimer = null;
@@ -799,12 +1045,13 @@
 
   function scheduleCloudPush() {
     if (isAutomatedTestEnv() || !getAccessToken() || !initialPullDone || isApplyingRemote) return;
+    if (isRestrictedUser() && !hasPendingRestrictedChanges()) return;
     if (pushTimer) clearTimeout(pushTimer);
     setCloudStatus('syncing', 'Salvando alteração na nuvem...');
     pushTimer = setTimeout(() => {
       pushTimer = null;
       pushToCloudNow();
-    }, 250);
+    }, 280);
   }
 
   // Interceptar save() global para rastrear alteracoes de bateladas e sincronizar automaticamente
@@ -812,7 +1059,7 @@
   const wrappedSave = function () {
     const res = origSave.apply(this, arguments);
     if (!isApplyingRemote && initialPullDone && getAccessToken()) {
-      try { trackLocalBatchMutations(); } catch (e) { console.error('trackLocalBatchMutations', e); }
+      try { trackLocalMutations(); } catch (e) { console.error('trackLocalMutations', e); }
       scheduleCloudPush();
     }
     return res;
@@ -822,6 +1069,7 @@
 
   function teardownRealtimeAndPolling() {
     if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
+    if (pullCoalesceTimer) { clearTimeout(pullCoalesceTimer); pullCoalesceTimer = null; }
     try {
       if (sbClient && realtimeChannel) sbClient.removeChannel(realtimeChannel);
       if (sbClient && broadcastChannel) sbClient.removeChannel(broadcastChannel);
@@ -838,14 +1086,14 @@
         client.realtime.setAuth(getAccessToken());
       }
 
-      // 1) Canal Broadcast ultraleve (~80 bytes) para notificacao instantanea (<250ms) entre TIAGO e PCP2
+      // 1) Canal Broadcast ultraleve (~80 bytes) para notificacao instantanea entre TIAGO, PCP2 e QUALIDADE
       broadcastChannel = client
         .channel('pcp_ctec_broadcast', { config: { broadcast: { self: false } } })
         .on('broadcast', { event: 'state_updated' }, ({ payload }) => {
           if (!payload || payload.client_id === CLIENT_ID) return;
           if (Number(payload.revision || 0) <= localRevision) return;
           if (isPushing || pushTimer) {
-            // Ha edicao local pendente: o CAS merge cuidara disso no push
+            // Ha edicao local pendente: o CAS merge 3-vias cuidara disso no push
             return;
           }
           if (isDialogEditing()) {
@@ -853,11 +1101,11 @@
             setCloudStatus('remote', `Atualização de ${payload.updated_by || 'colega'} pronta (feche a janela para aplicar)`);
             return;
           }
-          pullFromCloud(true);
+          requestCoalescedPull(true, 150);
         })
         .subscribe();
 
-      // 2) Canal Postgres Changes como segunda camada em tempo real
+      // 2) Canal Postgres Changes como segunda camada em tempo real (coalescido para nunca duplicar render)
       realtimeChannel = client
         .channel('pcp_cloud_state_sync')
         .on(
@@ -873,11 +1121,7 @@
               setCloudStatus('remote', `Nova atualização de ${newRow.updated_by || 'colega'} (feche a janela)`);
               return;
             }
-            if (Array.isArray(newRow.dados)) {
-              applyRemoteRow(newRow, 'realtime', false);
-            } else {
-              pullFromCloud(true);
-            }
+            requestCoalescedPull(true, 180);
           }
         )
         .subscribe();
@@ -885,14 +1129,15 @@
       console.warn('Realtime indisponível, usando polling rápido de 4s:', e);
     }
 
-    // 3) Polling ultraleve a cada 4 segundos (garante sincronia rapida mesmo em redes com bloqueio de WebSocket)
+    // 3) Polling ultraleve a cada 4 segundos (garante sincronia rapida mesmo com bloqueio de WebSocket)
     pollingInterval = setInterval(async () => {
-      if (!getAccessToken() || !initialPullDone || document.hidden || isPushing || isApplyingRemote || pushTimer) return;
-      if (deferredRemotePull && !isDialogEditing()) {
-        await pullFromCloud(true);
-        return;
-      }
+      if (isPollingTick || isPulling || !getAccessToken() || !initialPullDone || document.hidden || isPushing || isApplyingRemote || pushTimer) return;
+      isPollingTick = true;
       try {
+        if (deferredRemotePull && !isDialogEditing()) {
+          await pullFromCloud(true);
+          return;
+        }
         const meta = await restFetch(`pcp_cloud_state?id=eq.${STATE_ROW_ID}&select=revision,client_id,updated_by`);
         if (Array.isArray(meta) && meta[0]) {
           const remoteRev = Number(meta[0].revision || 0);
@@ -905,7 +1150,10 @@
             }
           }
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        isPollingTick = false;
+      }
     }, 4000);
   }
 
@@ -916,7 +1164,7 @@
     document.querySelectorAll('dialog').forEach(dlg => {
       dlg.addEventListener('close', () => {
         if (deferredRemotePull && !isDialogEditing() && !isPushing && !pushTimer) {
-          setTimeout(() => pullFromCloud(true), 120);
+          setTimeout(() => requestCoalescedPull(true, 100), 80);
         }
       });
     });
@@ -924,7 +1172,7 @@
 
   // Protecao contra fechar aba/navegador enquanto ainda estiver enviando dados para a nuvem
   window.addEventListener('beforeunload', (e) => {
-    if (getAccessToken() && (pushTimer || isPushing || retryTimer)) {
+    if (getAccessToken() && (pushTimer || isPushing || retryTimer || localDirtyBatchTs.size > 0)) {
       if (pushTimer) {
         clearTimeout(pushTimer);
         pushTimer = null;
@@ -936,9 +1184,19 @@
     }
   });
 
+  // Se a internet cair e voltar, retomar sincronizacao automaticamente sem perder nada
+  window.addEventListener('online', () => {
+    if (!getAccessToken() || !initialPullDone) return;
+    if (retryTimer || localDirtyBatchTs.size > 0 || Object.keys(localDeletedBatches).length > 0) {
+      pushToCloudNow();
+    } else if (!isPushing && !pushTimer) {
+      requestCoalescedPull(false, 200);
+    }
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && getAccessToken() && initialPullDone && !isPushing && !pushTimer) {
-      pullFromCloud(false);
+      requestCoalescedPull(false, 150);
     }
   });
 
@@ -969,7 +1227,7 @@
   }
 
   async function handleLogout() {
-    if (pushTimer || isPushing) {
+    if (pushTimer || isPushing || localDirtyBatchTs.size > 0) {
       setCloudStatus('syncing', 'Finalizando salvamento antes de sair...');
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
       try { await pushToCloudNow(); } catch (e) {}
@@ -983,8 +1241,10 @@
     initialPullDone = false;
     localRevision = 0;
     lastRemoteRow = null;
+    dirtyTabs.clear();
     syncedBatchMap.clear();
-    localDirtyBatchIds.clear();
+    syncedBatchObjMap.clear();
+    localDirtyBatchTs.clear();
     localDeletedBatches = {};
     const uInp = document.getElementById('authUserInput');
     if (uInp) uInp.value = '';

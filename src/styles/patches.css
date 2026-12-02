@@ -4207,6 +4207,11 @@ body.auth-locked > main {
   color: #9a3412;
   border: 1px solid #fed7aa;
 }
+.cloud-user-chip.qual {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
 .cloud-user-chip b {
   font-weight: 900;
 }

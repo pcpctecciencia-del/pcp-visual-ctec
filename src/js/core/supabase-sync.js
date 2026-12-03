@@ -47,6 +47,7 @@
   let syncedBatchObjMap = new Map(); // id -> objeto clone da ultima revisao sincronizada
   let syncedMpsPlansJson = '';       // snapshot de items/plans/masterPlans
   let syncedWorkdaysJson = '';       // snapshot de OPS.weekWorkdays
+  let syncedQaFamiliesJson = '';     // snapshot de OPS.qaFamilyOverrides
   let localDirtyBatchTs = new Map(); // id -> timestamp ms da ultima edicao local
   let localDeletedBatches = {};      // id -> timestamp ms da exclusao local
   let localDirtyAreas = {
@@ -54,6 +55,7 @@
     importacoes: false,
     mpsPlans: false,
     weekWorkdays: false,
+    qaFamilies: false,
     mp: false,
     ops: false
   };
@@ -129,7 +131,7 @@
     const displayName = String(appMeta.display_name || (user?.email || '').split('@')[0] || 'PCP').toUpperCase();
     const defaultTabs = role === 'admin'
       ? ['*']
-      : (role === 'qualidade' ? ['dashboard', 'semanal'] : ['dashboard', 'mps', 'semanal']);
+      : (role === 'qualidade' ? ['dashboard', 'semanal', 'qualidade'] : ['dashboard', 'mps', 'semanal']);
     const allowedTabs = Array.isArray(appMeta.allowed_tabs) ? appMeta.allowed_tabs : defaultTabs;
     return {
       id: user?.id || '',
@@ -193,6 +195,8 @@
         if (typeof renderBatches === 'function') renderBatches();
       } else if (tabId === 'semanal') {
         if (typeof renderWeekly === 'function') renderWeekly();
+      } else if (tabId === 'qualidade') {
+        if (typeof renderQuality === 'function') renderQuality();
       } else if (tabId === 'bombonas') {
         if (typeof renderBombonas === 'function') renderBombonas();
       } else if (tabId === 'producao') {
@@ -215,7 +219,7 @@
 
   function renderActiveTabOnly() {
     const activeId = document.querySelector('.panel.active')?.id || 'dashboard';
-    const allTabs = ['dashboard', 'estoque', 'pendencias', 'importacoes', 'mps', 'semanal', 'bombonas', 'producao', 'analise_sku', 'engenharia', 'materiais', 'parametros_mp', 'mrp'];
+    const allTabs = ['dashboard', 'estoque', 'pendencias', 'importacoes', 'mps', 'semanal', 'qualidade', 'bombonas', 'producao', 'analise_sku', 'engenharia', 'materiais', 'parametros_mp', 'mrp'];
     allTabs.forEach(t => {
       if (t !== activeId) dirtyTabs.add(t);
     });
@@ -426,6 +430,10 @@
     return JSON.stringify(opsObj?.weekWorkdays || {});
   }
 
+  function snapshotQaFamilies(opsObj) {
+    return JSON.stringify(opsObj?.qaFamilyOverrides || {});
+  }
+
   // Snapshot das bateladas sincronizadas para detectar EXATAMENTE quais bateladas e campos este usuario alterou/excluiu
   function rebuildSyncedSnapshots(mpsObj, opsObj) {
     const batches = Array.isArray(mpsObj?.batches) ? mpsObj.batches : [];
@@ -439,6 +447,7 @@
     });
     syncedMpsPlansJson = snapshotMpsPlans(mpsObj);
     syncedWorkdaysJson = snapshotWeekWorkdays(opsObj);
+    syncedQaFamiliesJson = snapshotQaFamilies(opsObj);
   }
 
   function trackLocalMutations() {
@@ -476,6 +485,9 @@
     if (snapshotWeekWorkdays(OPS) !== syncedWorkdaysJson) {
       localDirtyAreas.weekWorkdays = true;
     }
+    if (snapshotQaFamilies(OPS) !== syncedQaFamiliesJson) {
+      localDirtyAreas.qaFamilies = true;
+    }
 
     if (!isRestrictedUser()) {
       localDirtyAreas.dados = true;
@@ -490,7 +502,8 @@
       localDirtyBatchTs.size > 0 ||
       Object.keys(localDeletedBatches).length > 0 ||
       localDirtyAreas.mpsPlans ||
-      localDirtyAreas.weekWorkdays
+      localDirtyAreas.weekWorkdays ||
+      localDirtyAreas.qaFamilies
     );
   }
 
@@ -676,9 +689,13 @@
 
       const remoteOps = row.ops && typeof row.ops === 'object' ? structuredClone(row.ops) : {};
       const localWorkdays = localDirtyAreas.weekWorkdays && OPS?.weekWorkdays ? structuredClone(OPS.weekWorkdays) : null;
+      const localQaFamilies = localDirtyAreas.qaFamilies && OPS?.qaFamilyOverrides ? structuredClone(OPS.qaFamilyOverrides) : null;
       OPS = remoteOps;
       if (localWorkdays) {
         OPS.weekWorkdays = Object.assign({}, OPS.weekWorkdays || {}, localWorkdays);
+      }
+      if (localQaFamilies) {
+        OPS.qaFamilyOverrides = Object.assign({}, OPS.qaFamilyOverrides || {}, localQaFamilies);
       }
       // Manter a semana visualizada localmente por cada usuario para a tela nao pular quando outro colega trocar de semana
       if (previousLocalWeek) {
@@ -694,6 +711,7 @@
       if (!OPS.formulaLinks) OPS.formulaLinks = {};
       if (!OPS.formulaOverrides) OPS.formulaOverrides = {};
       if (!OPS.weekWorkdays) OPS.weekWorkdays = {};
+      if (!OPS.qaFamilyOverrides) OPS.qaFamilyOverrides = {};
       window.OPS = OPS;
 
       if (!MP.stock) MP = mpInitialState();
@@ -741,7 +759,7 @@
         rebuildSyncedSnapshots(MPS, OPS);
         localDirtyBatchTs.clear();
         localDeletedBatches = {};
-        localDirtyAreas = { dados: false, importacoes: false, mpsPlans: false, weekWorkdays: false, mp: false, ops: false };
+        localDirtyAreas = { dados: false, importacoes: false, mpsPlans: false, weekWorkdays: false, qaFamilies: false, mp: false, ops: false };
       }
 
       // Atualizar seletores leves
@@ -858,12 +876,15 @@
     const base = remoteBaseRow || lastRemoteRow;
 
     if (restricted && base) {
-      // Usuarios restritos (PCP2 / QUALIDADE) so enviam MPS mesclado 3-vias e weekWorkdays se alterado;
+      // Usuarios restritos (PCP2 / QUALIDADE) so enviam MPS mesclado 3-vias, weekWorkdays e qaFamilyOverrides se alterado;
       // nunca sobrescrevem dados/importacoes/engenharia/MP nem a semana ativa dos outros colegas
       const mergedMps = mergeMpsState(MPS, base.mps);
       const mergedOps = structuredClone(base.ops && typeof base.ops === 'object' ? base.ops : {});
       if (localDirtyAreas.weekWorkdays && OPS?.weekWorkdays) {
         mergedOps.weekWorkdays = Object.assign({}, mergedOps.weekWorkdays || {}, OPS.weekWorkdays);
+      }
+      if (localDirtyAreas.qaFamilies && OPS?.qaFamilyOverrides) {
+        mergedOps.qaFamilyOverrides = Object.assign({}, mergedOps.qaFamilyOverrides || {}, OPS.qaFamilyOverrides);
       }
       return {
         mps: mergedMps,
@@ -880,7 +901,8 @@
     const finalDados = remoteBaseRow ? mergeDadosIfAdmin(D, remoteBaseRow.dados) : D;
     const finalOps = remoteBaseRow
       ? Object.assign({}, remoteBaseRow.ops || {}, OPS || {}, {
-          weekWorkdays: Object.assign({}, remoteBaseRow.ops?.weekWorkdays || {}, OPS?.weekWorkdays || {})
+          weekWorkdays: Object.assign({}, remoteBaseRow.ops?.weekWorkdays || {}, OPS?.weekWorkdays || {}),
+          qaFamilyOverrides: Object.assign({}, remoteBaseRow.ops?.qaFamilyOverrides || {}, OPS?.qaFamilyOverrides || {})
         })
       : OPS;
 
@@ -926,6 +948,7 @@
     const pushedDeleted = Object.assign({}, localDeletedBatches);
     const pushedMpsPlansJson = snapshotMpsPlans(MPS);
     const pushedWorkdaysJson = snapshotWeekWorkdays(OPS);
+    const pushedQaFamiliesJson = snapshotQaFamilies(OPS);
 
     try {
       setCloudStatus('syncing', 'Salvando na nuvem...');
@@ -1008,6 +1031,7 @@
       });
       if (snapshotMpsPlans(MPS) === pushedMpsPlansJson) localDirtyAreas.mpsPlans = false;
       if (snapshotWeekWorkdays(OPS) === pushedWorkdaysJson) localDirtyAreas.weekWorkdays = false;
+      if (snapshotQaFamilies(OPS) === pushedQaFamiliesJson) localDirtyAreas.qaFamilies = false;
       if (!isRestrictedUser()) {
         localDirtyAreas.dados = false;
         localDirtyAreas.importacoes = false;

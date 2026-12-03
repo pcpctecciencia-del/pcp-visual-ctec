@@ -79,7 +79,7 @@
     </div>
     <div class="nav">
 <button class=active data-p=dashboard>Dashboard</button><button data-p=estoque>Estoque</button><button data-p=pendencias>Pendências</button><button data-p=importacoes>Importações CIGAM</button>
-<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=analise_sku>Produção por SKU</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
+<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=qualidade>Análises Qualidade</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=analise_sku>Produção por SKU</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
 <main><div class=top><div><h1>PCP Visual</h1><span class=muted>Grupo C-TEC • PCP, programação semanal, MRP, compras e engenharia • V106 Unificado</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button id=topBackup class=secondary>Backup JSON</button><label class="filelabel secondary" style="margin:0;cursor:pointer">Restaurar Backup<input type=file id=topRestore accept=".json,application/json"></label><span id=clock></span></div></div><div class=wrap>
 
 <section id=dashboard class="panel active"><div class=hero><div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><h2>Visão Geral de Estoques</h2><p>Painel interativo de saldos, cobertura e prioridades de reposição. Clique em qualquer cartão, faixa ou linha de produto para filtrar ou abrir a ficha detalhada.</p></div><div id="dashActiveFilterChip" class="dash-active-filter-chip" style="display:none"></div></div></div>
@@ -945,6 +945,250 @@
   </div>
 </section>
 
+<section id=qualidade class=panel>
+  <div class="hero qa-hero">
+    <div class="imp-hero-top">
+      <div>
+        <h2>Análises Qualidade — Controle Laboratorial &amp; Produção por Família</h2>
+        <p>Registre as análises de cada batelada produzida (<b>Validade, Aspecto, pH, Densidade, Análise Complementar e Observações</b>) vinculadas ao <b>PMP, Lote, Produto e Peso</b>, com relatório mensal e anual em kg separado por <b>ANVISA, MAPA e CROP</b>.</p>
+      </div>
+      <div id=qaHeroMeta class="imp-last-meta">Carregando análises...</div>
+    </div>
+  </div>
+
+  <div class="qa-subtabs">
+    <button type="button" class="active" data-qaview="analises">Lançamento &amp; Busca de Análises</button>
+    <button type="button" data-qaview="relatorio">Relatório Mensal / Anual por Família (kg)</button>
+    <button type="button" data-qaview="familias">Classificação de Produtos (Famílias)</button>
+  </div>
+
+  <!-- SUB-ABA 1: LANCAMENTO E BUSCA DE ANALISES -->
+  <div id=qa_view_analises class="qa-view active">
+    <div class="cards qa-kpi-cards">
+      <div class="card dash-kpi-card kpi-total" data-qastfilter="">
+        <div class="dash-kpi-top"><small>Bateladas no filtro</small><span class="dash-kpi-badge">PMP</span></div>
+        <b id=qaKpiTotal>0</b>
+        <span class="dash-kpi-sub">Clique para ver todas</span>
+      </div>
+      <div class="card dash-kpi-card kpi-terc" data-qastfilter="">
+        <div class="dash-kpi-top"><small>Volume produzido</small><span class="dash-kpi-badge">Peso</span></div>
+        <b id=qaKpiKg>0 kg</b>
+        <span id=qaKpiKgSub class="dash-kpi-sub">0,00 t no filtro atual</span>
+      </div>
+      <div class="card dash-kpi-card kpi-normal" data-qastfilter="LANCADA">
+        <div class="dash-kpi-top"><small>Análises lançadas</small><span id=qaKpiCovPct class="dash-kpi-badge good">0%</span></div>
+        <b id=qaKpiDone>0</b>
+        <div class="dash-kpi-bar"><span id=qaKpiCovBar style="width:0%"></span></div>
+        <span class="dash-kpi-sub">Cobertura do laboratório</span>
+      </div>
+      <div class="card dash-kpi-card kpi-att" data-qastfilter="Pendente">
+        <div class="dash-kpi-top"><small>Pendentes de análise</small><span class="dash-kpi-badge warn">Lançar</span></div>
+        <b id=qaKpiPend>0</b>
+        <span class="dash-kpi-sub">Clique para filtrar pendentes</span>
+      </div>
+      <div class="card dash-kpi-card kpi-normal" data-qastfilter="Aprovado">
+        <div class="dash-kpi-top"><small>Aprovadas</small><span class="dash-kpi-badge good">Liberado</span></div>
+        <b id=qaKpiApproved>0</b>
+        <span id=qaKpiReprovedSub class="dash-kpi-sub">Nenhuma batelada reprovada</span>
+      </div>
+    </div>
+
+    <div class="bo-toolbar-card qa-toolbar-card">
+      <div class="qa-filter-grid">
+        <label class="bo-field qa-search-field">
+          <small>Buscar produto, lote, PMP ou análise</small>
+          <input id=qaSearch type="search" placeholder="🔍 Ex.: Tec Clor, 0467/26J, Nov/2026, pH, aspecto, observação...">
+        </label>
+        <label class="bo-field">
+          <small>Ano</small>
+          <select id=qaYearFilter></select>
+        </label>
+        <label class="bo-field">
+          <small>Mês</small>
+          <select id=qaMonthFilter>
+            <option value="">Todos os meses</option>
+            <option value="01">Janeiro</option>
+            <option value="02">Fevereiro</option>
+            <option value="03">Março</option>
+            <option value="04">Abril</option>
+            <option value="05">Maio</option>
+            <option value="06">Junho</option>
+            <option value="07">Julho</option>
+            <option value="08">Agosto</option>
+            <option value="09">Setembro</option>
+            <option value="10">Outubro</option>
+            <option value="11">Novembro</option>
+            <option value="12">Dezembro</option>
+          </select>
+        </label>
+        <label class="bo-field">
+          <small>Setor</small>
+          <select id=qaGroupFilter>
+            <option value="">Todos (ANVISA, MAPA, CROP)</option>
+            <option value="ANVISA">ANVISA</option>
+            <option value="MAPA">MAPA</option>
+            <option value="CROP">CROP</option>
+          </select>
+        </label>
+        <label class="bo-field">
+          <small>Família</small>
+          <select id=qaFamilyFilter><option value="">Todas as famílias</option></select>
+        </label>
+        <label class="bo-field">
+          <small>Status da análise</small>
+          <select id=qaStatusFilter>
+            <option value="">Todos os status</option>
+            <option value="Pendente">Pendentes</option>
+            <option value="LANCADA">Já lançadas</option>
+            <option value="Em Análise">Em Análise</option>
+            <option value="Aprovado">Aprovado</option>
+            <option value="Reprovado">Reprovado</option>
+          </select>
+        </label>
+        <label class="bo-field">
+          <small>Base de bateladas</small>
+          <select id=qaScopeFilter>
+            <option value="DATED">Programadas + Em Produção + Finalizadas</option>
+            <option value="DONE">Somente Finalizadas / Apontadas</option>
+            <option value="IN_PROGRESS">Somente Em Andamento (Produção / Análise / Envase)</option>
+            <option value="ALL">Todas (inclusive A Fazer sem data)</option>
+          </select>
+        </label>
+      </div>
+      <div class="bo-toolbar-actions">
+        <div class="bo-actions-left">
+          <span class="qa-tip-inline">Dica: clique no <b>nome do produto</b> em qualquer linha para ver o histórico de análises daquele produto.</span>
+        </div>
+        <div class="bo-actions-right">
+          <button id=qaClearFilters type="button" class="secondary bo-act-btn">Limpar filtros</button>
+          <button id=qaExportCsv type="button" class="secondary bo-act-btn">Exportar Análises (Excel/CSV)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tablewrap dash-table-wrap bo-table-wrap">
+      <table class="dash-product-table bo-main-table qa-main-table">
+        <thead>
+          <tr>
+            <th class="col-center">Data / PMP</th>
+            <th class="col-center">Lote</th>
+            <th>Produto / Tanque</th>
+            <th class="col-center">Setor / Família</th>
+            <th class="col-center">Peso</th>
+            <th>Análises da Qualidade (Validade, Aspecto, pH, Densidade, Comp., Obs.)</th>
+            <th class="col-center">Status</th>
+            <th class="col-center">Ação</th>
+          </tr>
+        </thead>
+        <tbody id=qaTableBody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SUB-ABA 2: RELATORIO GERAL DE PRODUCAO POR FAMILIA (KG) MES A MES E ANUAL -->
+  <div id=qa_view_relatorio class="qa-view">
+    <div class="bo-toolbar-card">
+      <div class="bo-toolbar-actions" style="border-top:0;padding-top:0">
+        <div class="bo-actions-left">
+          <label class="bo-field">
+            <small>Ano do Relatório</small>
+            <select id=qaReportYear></select>
+          </label>
+          <label class="bo-field">
+            <small>Considerar bateladas</small>
+            <select id=qaReportScope>
+              <option value="DONE">Produzidas (Finalizadas / Apontadas)</option>
+              <option value="ALL_DATED">Todas programadas + finalizadas do ano</option>
+            </select>
+          </label>
+        </div>
+        <div class="bo-actions-right">
+          <button id=qaReportPrint type="button" class="primary bo-act-btn">Imprimir / Salvar Relatório PDF</button>
+          <button id=qaReportCsv type="button" class="secondary bo-act-btn">Exportar Relatório Excel (CSV)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id=qaReportGroupCards class="cards qa-rep-cards"></div>
+
+    <div class="viz-panel qa-chart-panel">
+      <div class="viz-head">
+        <div>
+          <h3>Produção Acumulada por Família (kg)</h3>
+          <p>Distribuição anual em quilogramas. Clique em qualquer barra ou linha da tabela para abrir as bateladas daquela família.</p>
+        </div>
+        <span class="viz-tag">ANVISA • MAPA • CROP</span>
+      </div>
+      <div id=qaReportBarChart></div>
+    </div>
+
+    <div class="tablewrap dash-table-wrap bo-table-wrap">
+      <table class="dash-product-table bo-main-table qa-report-table">
+        <thead>
+          <tr>
+            <th>Família</th>
+            <th class="col-center">Jan</th>
+            <th class="col-center">Fev</th>
+            <th class="col-center">Mar</th>
+            <th class="col-center">Abr</th>
+            <th class="col-center">Mai</th>
+            <th class="col-center">Jun</th>
+            <th class="col-center">Jul</th>
+            <th class="col-center">Ago</th>
+            <th class="col-center">Set</th>
+            <th class="col-center">Out</th>
+            <th class="col-center">Nov</th>
+            <th class="col-center">Dez</th>
+            <th class="col-center">Total Ano (kg)</th>
+            <th class="col-center">%</th>
+            <th class="col-center">Bat.</th>
+          </tr>
+        </thead>
+        <tbody id=qaReportBody></tbody>
+        <tfoot id=qaReportFoot></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- SUB-ABA 3: CLASSIFICACAO DE PRODUTOS POR FAMILIA -->
+  <div id=qa_view_familias class="qa-view">
+    <div class="bo-toolbar-card">
+      <div class="qa-filter-grid" style="grid-template-columns:2fr 1fr">
+        <label class="bo-field">
+          <small>Buscar produto para revisar ou ajustar família</small>
+          <input id=qaFamSearch type="search" placeholder="🔍 Digite o nome do produto...">
+        </label>
+        <label class="bo-field">
+          <small>Filtrar setor atual</small>
+          <select id=qaFamGroupFilter>
+            <option value="">Todos (ANVISA, MAPA, CROP)</option>
+            <option value="ANVISA">ANVISA</option>
+            <option value="MAPA">MAPA</option>
+            <option value="CROP">CROP</option>
+          </select>
+        </label>
+      </div>
+      <div class="qa-tip-inline" style="margin-top:2px">
+        Todos os produtos já foram classificados automaticamente em <b>ANVISA</b> (Neutro, Ácido, Alcalino, Sanitizante), <b>MAPA</b> (Pré-Dipping, Pós-Dipping) e <b>CROP</b> (Adjuvantes, Fertilizantes). Se precisar trocar qualquer produto de família, basta alterar na coluna da direita — o relatório em kg atualiza na hora e salva na nuvem.
+      </div>
+    </div>
+
+    <div class="tablewrap dash-table-wrap bo-table-wrap">
+      <table class="dash-product-table bo-main-table">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Linha no Cadastro</th>
+            <th class="col-center">Família Atual</th>
+            <th class="col-center">Alterar Família</th>
+          </tr>
+        </thead>
+        <tbody id=qaFamConfigBody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 </div></main><dialog id=batchDlg class=batch-dialog><div class=mh><button class=close id=batchClose>Fechar</button><b id=batchTitle>Nova batelada</b></div><div class=mb>
 <p class=batch-create-help><b>O peso desta batelada é sempre escolhido por você.</b> O padrão do produto/tanque é apenas uma referência visual e nunca substitui o valor informado aqui. Ex.: se hoje serão feitos 2.850 kg, informe 2.850 kg e o sistema usará exatamente esse valor.</p>
 <div class=batch-quick-grid>
@@ -1012,6 +1256,72 @@
   <div class="mb item-dlg-mb" id="skuDlgBody"></div>
 </dialog>
 
+  <!-- Modal Lancamento / Edicao de Analise da Qualidade -->
+<dialog id="qaEditDlg" class="item-detail-dlg qa-edit-dlg">
+  <div class="mh item-dlg-mh">
+    <div class="item-dlg-title-wrap">
+      <b id="qaDlgTitle">Análise da Qualidade</b>
+      <div id="qaDlgBadges" class="item-dlg-badges"></div>
+    </div>
+    <button class="close" id="qaDlgClose" type="button">Fechar</button>
+  </div>
+  <form id="qaEditForm" class="mb qa-dlg-body" autocomplete="off">
+    <div id="qaDlgRefHint" class="qa-dlg-hint"></div>
+
+    <div class="qa-dlg-top-row">
+      <div class="qa-status-group">
+        <small>Situação da Análise</small>
+        <input type="hidden" id="qaInpStatus" value="Aprovado">
+        <div id="qaStatusPills" class="qa-status-pills">
+          <button type="button" data-qast="Pendente">Pendente</button>
+          <button type="button" data-qast="Em Análise">Em Análise</button>
+          <button type="button" data-qast="Aprovado" class="active">Aprovado</button>
+          <button type="button" data-qast="Reprovado">Reprovado</button>
+        </div>
+      </div>
+      <label class="qa-field-lbl">
+        <span>Família do Produto (Relatório kg)</span>
+        <select id="qaDlgFamily"></select>
+      </label>
+    </div>
+
+    <div class="qa-fields-grid">
+      <label class="qa-field-lbl">
+        <span>Validade</span>
+        <input id="qaInpValidade" type="text" placeholder="Ex.: 12/2027 ou 24 meses">
+      </label>
+      <label class="qa-field-lbl">
+        <span>Aspecto</span>
+        <input id="qaInpAspecto" type="text" placeholder="Ex.: Líquido límpido amarelado, homogêneo">
+      </label>
+      <label class="qa-field-lbl">
+        <span>pH</span>
+        <input id="qaInpPh" type="text" placeholder="Ex.: 12,40 ou 2,15">
+      </label>
+      <label class="qa-field-lbl">
+        <span>Densidade (g/ml)</span>
+        <input id="qaInpDensidade" type="text" placeholder="Ex.: 1,125 g/ml">
+      </label>
+      <label class="qa-field-lbl qa-span-2">
+        <span>Análise Complementar</span>
+        <input id="qaInpComplementar" type="text" placeholder="Ex.: Cloro ativo 4,9% • Acidez 18,2% • Teor de iodo 0,52% • Viscosidade...">
+      </label>
+      <label class="qa-field-lbl qa-span-2">
+        <span>Observações</span>
+        <textarea id="qaInpObs" rows="3" placeholder="Anotações livres da Qualidade, ajustes de lote, contraprova, liberação..."></textarea>
+      </label>
+    </div>
+
+    <div class="qa-dlg-foot">
+      <span id="qaDlgAudit" class="muted"></span>
+      <div class="pwd-dlg-actions" style="margin-top:0">
+        <button type="button" id="qaDlgCancel" class="secondary">Cancelar</button>
+        <button type="submit" class="primary">Salvar Análise</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
   <!-- Modal Alterar Senha do Usuario Autenticado -->
 <dialog id="pwdChangeDlg" class="pwd-dlg">
   <div class="mh item-dlg-mh">
@@ -1060,6 +1370,7 @@
   <script src="src/js/modules/weekly-bombonas.js"></script>
   <script src="src/js/modules/production-dashboard.js"></script>
   <script src="src/js/modules/sku-production-analytics.js"></script>
+  <script src="src/js/modules/quality-analysis.js"></script>
   <script src="src/js/modules/stock-import-init.js"></script>
 
   <!-- ====================================================================

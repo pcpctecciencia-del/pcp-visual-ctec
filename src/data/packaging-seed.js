@@ -2268,7 +2268,7 @@ const PACKAGING_MASTER= [
         "model": "C"
       },
       "200L": {
-        "color": "BRANCA",
+        "color": "-",
         "model": "C"
       },
       "1000L": {

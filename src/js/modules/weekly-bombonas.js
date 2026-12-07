@@ -87,12 +87,12 @@ function bombonaScopedBatches(){
 }
 const BO_CATALOG_EXCEL_ORDER=[
   '5|PRATA|C','20|PRATA|C','50|PRATA|C','200|PRATA|C',
-  '5|BRANCA|C','20|BRANCA|C','20|BRANCA|D','20|BRANCA|B','50|BRANCA|C',
-  '5|AZUL|C','20|AZUL|C','20|AZUL|D','20|AZUL|B','50|AZUL|C','200|AZUL|C',
-  '5|BRANCA|B','200|BRANCA|C'
+  '5|BRANCA|C','20|BRANCA|C','20|BRANCA|B','50|BRANCA|C',
+  '5|AZUL|C','20|AZUL|C','20|AZUL|B','50|AZUL|C','200|AZUL|C',
+  '5|BRANCA|B'
 ];
 function packagingCatalogSortRank(k){let i=BO_CATALOG_EXCEL_ORDER.indexOf(k);return i>=0?i:999}
-function packagingCatalogKeys(){let set=new Set();PACKAGING_MASTER.forEach(p=>['5L','20L','50L','200L'].forEach(k=>{let r=p.packs?.[k],size=Number(k.replace('L',''));if(r&&r.color&&r.color!=='-')set.add(`${size}|${r.color}|${r.model||'C'}`)}));return[...set].sort((a,b)=>packagingCatalogSortRank(a)-packagingCatalogSortRank(b)||Number(a.split('|')[0])-Number(b.split('|')[0])||a.localeCompare(b))}
+function packagingCatalogKeys(){let set=new Set(['20|BRANCA|B','20|AZUL|B','5|BRANCA|B']);PACKAGING_MASTER.forEach(p=>['5L','20L','50L','200L'].forEach(k=>{let r=p.packs?.[k],size=Number(k.replace('L',''));if(r&&r.color&&r.color!=='-'){let key=`${size}|${r.color}|${r.model||'C'}`;if(!(size===200&&String(r.color).toUpperCase()==='BRANCA'))set.add(key)}}));set.delete('200|BRANCA|C');set.delete('200|BRANCA|B');return[...set].sort((a,b)=>packagingCatalogSortRank(a)-packagingCatalogSortRank(b)||Number(a.split('|')[0])-Number(b.split('|')[0])||a.localeCompare(b))}
 function bombonaOrderData(){
   let batches=bombonaScopedBatches(),agg=packagingAggregate(batches),useStock=$('boUseStock')?.checked??OPS.packUseStock;OPS.packUseStock=useStock;
   let map={};agg.forEach(r=>{map[r.key]={...r,need:r.qty}});let complete=$('boComplete')?.value||OPS.packComplete||'';OPS.packComplete=complete;

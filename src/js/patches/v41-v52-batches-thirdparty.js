@@ -347,9 +347,196 @@ async function v41BombStockImport(file){
 }
 window.v41BombStockImport=v41BombStockImport;
 async function v41BombPng(){
-  let d=v41BoData(),rows=d.rows.filter(r=>r.buy>0),caps=OPS.packCaps||{},W=1200,rowH=44,H=190+Math.max(1,rows.length)*rowH+180,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let ctx=canvas.getContext('2d'),y=0;
-  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},txt=(t,x,y,s=15,b=false,c='#111',al='left')=>{ctx.font=`${b?'700':'400'} ${s}px Arial`;ctx.fillStyle=c;ctx.textAlign=al;ctx.textBaseline='middle';ctx.fillText(String(t??''),x,y)};
-  rect(0,0,W,H,'#fff');rect(0,0,W,90,'#c71920');txt('PEDIDO DE BOMBONAS',28,32,27,true,'#fff');txt(`Cubagem ${fmtM3(d.cube)} / 83,00 m³ • ${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%`,28,65,15,false,'#ffe4e6');y=110;let cols=[120,300,110,140,150,170],heads=['Litragem','Cor / Modelo','Comprar','Cubagem','Saldo após pedido','Pacotes equiv.'],x=20;heads.forEach((h,i)=>{rect(x,y,cols[i],34,'#f3f4f6');txt(h,x+cols[i]/2,y+17,11,true,'#475467','center');x+=cols[i]});y+=34;(rows.length?rows:[null]).forEach(r=>{x=20;let vals=r?[`${r.size}L`,`${r.color} / Mod.${r.model}`,r.buy,fmtM3(r.cube),r.after,r.packEq.toLocaleString('pt-BR',{maximumFractionDigits:2})]:['—','Nenhum item no pedido','','','',''];vals.forEach((v,i)=>{ctx.strokeStyle='#e5e7eb';ctx.strokeRect(x,y,cols[i],rowH);txt(v,x+cols[i]/2,y+rowH/2,12,i===1,'#111','center');x+=cols[i]});y+=rowH});y+=18;txt('ACESSÓRIOS',20,y,16,true,'#991b1b');y+=30;txt(`Tampas 20L/50L com válvula: ${N(caps.valve)||0}`,20,y,13,true);txt(`Tampas 20L/50L sem válvula: ${N(caps.noValve)||0}`,500,y,13,true);y+=28;if(caps.include5B)txt(`Tampas 5L Modelo B: ${d.cap5b}`,20,y,13,true);txt(`Lacre Vermelho p/ Bombona de 200L: ${d.seals}`,500,y,13,true);y+=38;rect(20,y,W-40,20,'#eef1f4');rect(20,y,(W-40)*Math.min(1,d.pct/100),20,d.pct>100?'#dc2626':d.pct>=90?'#f59e0b':'#22c55e');txt(`${d.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% do caminhão`,W/2,y+10,11,true,'#111','center');let a=document.createElement('a');a.download=`Pedido_Bombonas_CTEC_${new Date().toISOString().slice(0,10)}.png`;a.href=canvas.toDataURL('image/png');a.click()
+  let d=v41BoData(),rows=d.rows.filter(r=>r.buy>0),caps=OPS.packCaps||{};
+  let totUnits=rows.reduce((a,r)=>a+r.buy,0);
+  let totPacks=rows.reduce((a,r)=>a+r.packEq,0);
+  let show5B=Boolean(caps.include5B&&d.cap5b>0);
+
+  let W=1120,padX=28,cardX=padX,cardW=W-padX*2,inX=cardX+24,inW=cardW-48;
+  let hdrH=116,tblHeadH=44,rowH=50,footH=46,accTitleH=42,accCardH=86,footerH=46;
+  let bodyRows=Math.max(1,rows.length);
+  let H=padX+hdrH+24+tblHeadH+bodyRows*rowH+footH+26+accTitleH+accCardH+24+footerH+padX;
+
+  let dpr=2,canvas=document.createElement('canvas');
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  let ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+
+  const rr=(x,y,w,h,r)=>{
+    let rad=Math.min(r,w/2,h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rad,y);
+    ctx.arcTo(x+w,y,x+w,y+h,rad);
+    ctx.arcTo(x+w,y+h,x,y+h,rad);
+    ctx.arcTo(x,y+h,x,y,rad);
+    ctx.arcTo(x,y,x+w,y,rad);
+    ctx.closePath();
+  };
+  const fillRR=(x,y,w,h,r,fill,stroke)=>{
+    rr(x,y,w,h,r);
+    if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+  };
+  const txt=(t,x,y,s=14,w='400',c='#0f172a',al='left')=>{
+    ctx.font=`${w} ${s}px "Segoe UI", Arial, sans-serif`;
+    ctx.fillStyle=c;ctx.textAlign=al;ctx.textBaseline='middle';
+    ctx.fillText(String(t??''),x,y);
+  };
+  const sizePalette=sz=>{
+    if(sz===5)return{bg:'#e0f2fe',fg:'#0369a1',bd:'#bae6fd'};
+    if(sz===20)return{bg:'#ede9fe',fg:'#6d28d9',bd:'#ddd6fe'};
+    if(sz===50)return{bg:'#ffedd5',fg:'#c2410c',bd:'#fed7aa'};
+    if(sz===200)return{bg:'#fee2e2',fg:'#b91c1c',bd:'#fecaca'};
+    return{bg:'#f1f5f9',fg:'#334155',bd:'#cbd5e1'};
+  };
+
+  // Fundo externo + cartao principal
+  ctx.fillStyle='#f1f5f9';ctx.fillRect(0,0,W,H);
+  fillRR(cardX,padX,cardW,H-padX*2,16,'#ffffff','#cbd5e1');
+
+  // Cabecalho executivo C-TEC com degradê vermelho
+  ctx.save();
+  rr(cardX,padX,cardW,hdrH,16);
+  ctx.clip();
+  let grad=ctx.createLinearGradient(cardX,padX,cardX+cardW,padX+hdrH);
+  grad.addColorStop(0,'#991b1b');grad.addColorStop(0.55,'#c71920');grad.addColorStop(1,'#dc2626');
+  ctx.fillStyle=grad;ctx.fillRect(cardX,padX,cardW,hdrH);
+  // Retangulo reto na parte inferior do header para nao arredondar embaixo
+  ctx.fillRect(cardX,padX+hdrH-16,cardW,16);
+  ctx.fillStyle='#7f1d1d';ctx.fillRect(cardX,padX+hdrH-4,cardW,4);
+  ctx.restore();
+
+  let nowStr=new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  txt('GRUPO C-TEC  •  SOLICITAÇÃO DE EMBALAGENS',inX,padX+28,11.5,'700','#fecaca','left');
+  txt('PEDIDO DE BOMBONAS',inX,padX+59,30,'800','#ffffff','left');
+  txt(`Emitido em ${nowStr}  •  ${rows.length} ${rows.length===1?'item':'itens'}  •  ${totUnits.toLocaleString('pt-BR')} unidades  •  ${totPacks.toLocaleString('pt-BR',{maximumFractionDigits:2})} pacotes`,inX,padX+90,13,'600','#ffe4e6','left');
+
+  // Logo Grupo C-TEC no canto superior direito dentro de badge branco arredondado
+  let logoBoxW=186,logoBoxH=72,logoBoxX=cardX+cardW-24-logoBoxW,logoBoxY=padX+(hdrH-4-logoBoxH)/2;
+  fillRR(logoBoxX,logoBoxY,logoBoxW,logoBoxH,12,'#ffffff','rgba(255,255,255,0.6)');
+  if(typeof CTEC_LOGO_BASE64==='string'&&CTEC_LOGO_BASE64.startsWith('data:image')){
+    try{
+      let img=await new Promise((res,rej)=>{let im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=CTEC_LOGO_BASE64;});
+      let maxW=logoBoxW-24,maxH=logoBoxH-16;
+      let scale=Math.min(maxW/(img.width||1),maxH/(img.height||1));
+      let dw=(img.width||maxW)*scale,dh=(img.height||maxH)*scale;
+      ctx.drawImage(img,logoBoxX+(logoBoxW-dw)/2,logoBoxY+(logoBoxH-dh)/2,dw,dh);
+    }catch(e){
+      txt('GRUPO C-TEC',logoBoxX+logoBoxW/2,logoBoxY+logoBoxH/2,16,'800','#c71920','center');
+    }
+  }else{
+    txt('GRUPO C-TEC',logoBoxX+logoBoxW/2,logoBoxY+logoBoxH/2,16,'800','#c71920','center');
+  }
+
+  // Tabela principal (4 colunas limpas: LITRAGEM | COR / MODELO | PEDIDO/UND | PACOTES EQUIV.)
+  let y=padX+hdrH+24;
+  let cols=[160,436,210,210];
+  let heads=['LITRAGEM','COR / MODELO','PEDIDO/UND','PACOTES EQUIV.'];
+  let tblH=tblHeadH+bodyRows*rowH+footH;
+
+  ctx.save();
+  rr(inX,y,inW,tblH,12);
+  ctx.clip();
+
+  // Header escuro da tabela
+  ctx.fillStyle='#181c24';ctx.fillRect(inX,y,inW,tblHeadH);
+  let x=inX;
+  heads.forEach((h,i)=>{
+    txt(h,i===1?x+20:x+cols[i]/2,y+tblHeadH/2,11.5,'800','#f8fafc',i===1?'left':'center');
+    x+=cols[i];
+  });
+  y+=tblHeadH;
+
+  // Linhas dos itens
+  (rows.length?rows:[null]).forEach((r,idx)=>{
+    ctx.fillStyle=idx%2===0?'#ffffff':'#f8fafc';
+    ctx.fillRect(inX,y,inW,rowH);
+    ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(inX,y+rowH);ctx.lineTo(inX+inW,y+rowH);ctx.stroke();
+
+    if(!r){
+      txt('Nenhuma bombona adicionada ao pedido.',inX+inW/2,y+rowH/2,14,'600','#64748b','center');
+    }else{
+      // Col 0: Litragem pill
+      let pal=sizePalette(r.size);
+      let pw=74,ph=28,px=inX+(cols[0]-pw)/2,py=y+(rowH-ph)/2;
+      fillRR(px,py,pw,ph,14,pal.bg,pal.bd);
+      txt(`${r.size}L`,px+pw/2,py+ph/2,13.5,'800',pal.fg,'center');
+
+      // Col 1: Cor com bolinha + Modelo pill
+      let c1X=inX+cols[0]+20;
+      let hex=v41BoColorHex(r.color),isLight=hex==='#ffffff'||hex==='#e2e8f0';
+      ctx.beginPath();ctx.arc(c1X+8,y+rowH/2,7.5,0,Math.PI*2);
+      ctx.fillStyle=hex;ctx.fill();
+      ctx.strokeStyle=isLight?'#94a3b8':'rgba(15,23,42,0.18)';ctx.lineWidth=1.4;ctx.stroke();
+      txt(r.color,c1X+24,y+rowH/2,14.5,'800','#0f172a','left');
+
+      let modLabel=`Mod. ${r.model}${r.key==='5|BRANCA|B'?' • CROP':''}`;
+      let modW=r.key==='5|BRANCA|B'?114:68;
+      let modX=inX+cols[0]+cols[1]-modW-20,modY=y+(rowH-26)/2;
+      fillRR(modX,modY,modW,26,8,'#f1f5f9','#cbd5e1');
+      txt(modLabel,modX+modW/2,modY+13,11.5,'700','#334155','center');
+
+      // Col 2: PEDIDO/UND
+      let c2X=inX+cols[0]+cols[1];
+      txt(r.buy.toLocaleString('pt-BR'),c2X+cols[2]/2,y+rowH/2,16,'800','#0f172a','center');
+
+      // Col 3: PACOTES EQUIV.
+      let c3X=c2X+cols[2];
+      txt(r.packEq.toLocaleString('pt-BR',{maximumFractionDigits:2}),c3X+cols[3]/2,y+rowH/2,15,'700','#334155','center');
+    }
+    y+=rowH;
+  });
+
+  // Rodape Total Geral da tabela
+  ctx.fillStyle='#1e293b';ctx.fillRect(inX,y,inW,footH);
+  txt('TOTAL DO PEDIDO',inX+20,y+footH/2,12.5,'800','#e2e8f0','left');
+  txt(totUnits.toLocaleString('pt-BR')+' un.',inX+cols[0]+cols[1]+cols[2]/2,y+footH/2,15.5,'800','#ffffff','center');
+  txt(totPacks.toLocaleString('pt-BR',{maximumFractionDigits:2})+' pct',inX+cols[0]+cols[1]+cols[2]+cols[3]/2,y+footH/2,15,'800','#ffffff','center');
+  ctx.restore();
+
+  // Contorno externo arredondado da tabela
+  rr(inX,padX+hdrH+24,inW,tblH,12);
+  ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.stroke();
+  y+=footH+26;
+
+  // Secao ACESSORIOS DA CARGA em cards executivos
+  fillRR(inX,y+6,4,22,2,'#c71920');
+  txt('ACESSÓRIOS DA CARGA',inX+14,y+17,15,'800','#0f172a','left');
+  y+=accTitleH;
+
+  let accItems=[
+    {label:'TAMPAS 20L / 50L COM VÁLVULA',val:(N(caps.valve)||0).toLocaleString('pt-BR'),sub:'Unidades solicitadas',accent:'#2563eb'},
+    {label:'TAMPAS 20L / 50L SEM VÁLVULA',val:(N(caps.noValve)||0).toLocaleString('pt-BR'),sub:'Unidades solicitadas',accent:'#334155'},
+    {label:'LACRE VERMELHO (BOMBONA 200L)',val:d.seals.toLocaleString('pt-BR'),sub:'2 lacres por bombona 200L',accent:'#d71920'}
+  ];
+  if(show5B){
+    accItems.splice(2,0,{label:'TAMPAS 5L MODELO B (CROP)',val:d.cap5b.toLocaleString('pt-BR'),sub:'Incluídas na carga',accent:'#d97706'});
+  }
+  let gap=14,cw=(inW-gap*(accItems.length-1))/accItems.length;
+  accItems.forEach((it,i)=>{
+    let cx=inX+i*(cw+gap);
+    fillRR(cx,y,cw,accCardH,12,'#f8fafc','#e2e8f0');
+    // Faixa colorida superior
+    ctx.save();rr(cx,y,cw,accCardH,12);ctx.clip();
+    ctx.fillStyle=it.accent;ctx.fillRect(cx,y,cw,4);
+    ctx.restore();
+    txt(it.label,cx+16,y+23,10.5,'800','#475569','left');
+    txt(it.val,cx+16,y+51,24,'800','#0f172a','left');
+    txt(it.sub,cx+16,y+73,11,'500','#64748b','left');
+  });
+  y+=accCardH+24;
+
+  // Rodape institucional limpo
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(inX,y);ctx.lineTo(inX+inW,y);ctx.stroke();
+  txt('Grupo C-TEC  •  PCP Visual  •  Pedido de Bombonas',inX,y+23,11.5,'600','#64748b','left');
+  txt(nowStr,inX+inW,y+23,11.5,'600','#64748b','right');
+
+  let a=document.createElement('a');
+  a.download=`Pedido_Bombonas_CTEC_${new Date().toISOString().slice(0,10)}.png`;
+  a.href=canvas.toDataURL('image/png');
+  a.click();
 }
 window.v41BombPng=v41BombPng;
 

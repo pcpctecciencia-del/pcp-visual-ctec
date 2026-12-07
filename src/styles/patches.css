@@ -5627,3 +5627,28 @@ body.auth-locked > main {
     align-items: flex-start;
   }
 }
+
+/* Indicadores de Kg em aberto na aba PMP > Bateladas a Fazer */
+.v73-kg-kpis {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin: 12px 0 14px !important;
+}
+.v73-kpi-todo {
+  border-top: 4px solid #d71920 !important;
+}
+.v73-kpi-todo b {
+  color: #b91c1c !important;
+}
+.v73-kpi-week {
+  border-top: 4px solid #2563eb !important;
+}
+.v73-kpi-all {
+  border-top: 4px solid #0f172a !important;
+}
+@media (max-width: 820px) {
+  .v73-kg-kpis {
+    grid-template-columns: 1fr !important;
+  }
+}

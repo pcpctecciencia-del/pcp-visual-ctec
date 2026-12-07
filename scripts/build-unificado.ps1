@@ -15,7 +15,7 @@ if (-not (Test-Path $distDir)) {
 $html = [System.IO.File]::ReadAllText((Join-Path $rootDir "index.html"), [System.Text.Encoding]::UTF8)
 
 # 1. Inline <link rel="stylesheet" href="...">
-$html = [regex]::Replace($html, '<link\s+rel="stylesheet"\s+href="([^"]+)"\s*/?>', {
+$html = [regex]::Replace($html, '<link\s+rel="stylesheet"\s+href="([^"?]+)(?:\?[^"]*)?"\s*/?>', {
     param($m)
     $relPath = $m.Groups[1].Value -replace '/', '\'
     $fullPath = Join-Path $rootDir $relPath
@@ -24,7 +24,7 @@ $html = [regex]::Replace($html, '<link\s+rel="stylesheet"\s+href="([^"]+)"\s*/?>
 })
 
 # 2. Inline local <script src="src/...">
-$html = [regex]::Replace($html, '<script\s+src="(src/[^"]+)"\s*></script>', {
+$html = [regex]::Replace($html, '<script\s+src="(src/[^"?]+)(?:\?[^"]*)?"\s*></script>', {
     param($m)
     $relPath = $m.Groups[1].Value -replace '/', '\'
     $fullPath = Join-Path $rootDir $relPath

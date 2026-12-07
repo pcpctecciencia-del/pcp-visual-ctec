@@ -210,7 +210,7 @@ renderBombonas=function(){
       return `<tr class="${rowCls}">
         <td class="col-center"><span class="bo-size-pill ${v41BoSizeTone(r.size)}">${r.size}L</span></td>
         <td><div class="bo-color-cell"><span class="bo-color-dot ${isWhite?'is-light':''}" style="background:${hex}"></span><b>${escHtml(r.color)}</b></div></td>
-        <td class="col-center"><span class="bo-model-pill">Mod. ${escHtml(r.model)}</span></td>
+        <td class="col-center"><span class="bo-model-pill">Mod. ${escHtml(r.model)}${r.key==='5|BRANCA|B'?' • CROP':''}</span></td>
         <td class="col-center"><b class="bo-need-num ${r.need>0?'has-need':'zero'}">${r.need.toLocaleString('pt-BR')}</b></td>
         <td class="col-center"><input class="v41-bo-stock bo-num-input" data-key="${escHtml(r.key)}" type=number min=0 step=1 value="${r.stock}"></td>
         <td class="col-center">${projPill}</td>

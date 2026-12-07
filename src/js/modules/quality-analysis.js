@@ -4,7 +4,7 @@
  * - Campos editaveis: Validade, Aspecto, pH, Densidade (g/ml), Analise Complementar, Observacoes
  * - Classificacao por Setor e Familia:
  *     ANVISA: Neutro, Acido, Alcalino, Sanitizante
- *     MAPA:   Pre-Dipping, Pos-Dipping
+ *     MAPA:   Pre-Dipping, Pos-Dipping, Cascos
  *     CROP:   Adjuvantes, Fertilizantes
  * - Relatorio Geral de Producao em kg por Familia (mes a mes Jan-Dez e total anual) com Impressao/PDF e CSV
  * - Configurador de Familias por Produto (salvo em OPS.qaFamilyOverrides e sincronizado na nuvem)
@@ -27,6 +27,7 @@
     { key: 'ANVISA_SANITIZANTE', group: 'ANVISA', label: 'Sanitizante', fullLabel: 'ANVISA • Sanitizante', color: '#2563eb', soft: '#dbeafe' },
     { key: 'MAPA_PRE', group: 'MAPA', label: 'Pré-Dipping', fullLabel: 'MAPA • Pré-Dipping', color: '#0d9488', soft: '#ccfbf1' },
     { key: 'MAPA_POS', group: 'MAPA', label: 'Pós-Dipping', fullLabel: 'MAPA • Pós-Dipping', color: '#059669', soft: '#d1fae5' },
+    { key: 'MAPA_CASCOS', group: 'MAPA', label: 'Cascos', fullLabel: 'MAPA • Cascos', color: '#9a3412', soft: '#ffedd5' },
     { key: 'CROP_ADJUVANTES', group: 'CROP', label: 'Adjuvantes', fullLabel: 'CROP • Adjuvantes', color: '#d97706', soft: '#fef3c7' },
     { key: 'CROP_FERTILIZANTES', group: 'CROP', label: 'Fertilizantes', fullLabel: 'CROP • Fertilizantes', color: '#65a30d', soft: '#ecfccb' }
   ];
@@ -127,9 +128,12 @@
       return 'CROP_ADJUVANTES';
     }
 
-    // 2) MAPA (MAPA Veterinario — Pre-Dipping vs Pos-Dipping)
+    // 2) MAPA (MAPA Veterinario — Cascos, Pre-Dipping e Pos-Dipping)
+    if (/\b(PED CASCO|GLOBO CASCO|TEC CASCO|CASCO)\b/.test(p) || p.includes('CASCO')) {
+      return 'MAPA_CASCOS';
+    }
     if (line.includes('VETERIN')) {
-      if (/\b(POS|FILM|GREEN|DIP|GEL|CASCO|UMBISEC|PROTEX POS|MASTIGREEN|TEC DIP|ROB[O0] TEC DIP)\b/.test(p) && !/\b(PRE|FOAM)\b/.test(p)) {
+      if (/\b(POS|FILM|GREEN|DIP|GEL|UMBISEC|PROTEX POS|MASTIGREEN|TEC DIP|ROB[O0] TEC DIP)\b/.test(p) && !/\b(PRE|FOAM)\b/.test(p)) {
         return 'MAPA_POS';
       }
       if (/\b(PRE|FOAM|SOLUTION|PEROXITEC|MASTIVAC|MAMILAC|MAMIVAC|BIOCARE|BIOSOFT|DERMACTIVE|ROBO TEC ACTIVE)\b/.test(p)) {
@@ -155,7 +159,7 @@
     }
 
     // Fallback por nome caso nao esteja no catalogo principal
-    if (p.includes('POS ') || p.includes('FILM') || p.includes('CASCO')) return 'MAPA_POS';
+    if (p.includes('POS ') || p.includes('FILM')) return 'MAPA_POS';
     if (p.includes('PRE ') || p.includes('FOAM') || p.includes('PEROXITEC')) return 'MAPA_PRE';
     return 'ANVISA_NEUTRO';
   }

@@ -2331,7 +2331,8 @@ importPDF=async function(file){
   renderBatches();
   try{if(typeof window.renderLogistics==='function')window.renderLogistics()}catch(e){console.error(e)}
 
-  const logTxt=logStat&&logStat.clients?` • Logística: ${logStat.clients} cliente(s) / ${logStat.pedidos} pedido(s)`:'';
+  const logInvTxt=logStat&&logStat.invoiced?`, ${logStat.invoiced} faturado(s) baixado(s)`:'';
+  const logTxt=logStat&&(logStat.clients||logStat.invoiced)?` • Logística: ${logStat.clients||0} cliente(s) / ${logStat.pedidos||0} pedido(s)${logInvTxt}`:'';
   $('msg').textContent=
     ` Importado: ${rec.length} itens, ${upd} atualizados, ${rev} revisar, ${ign} ignorados, `+
     `${marcaEnc} pedidos de marca terceirizada encerrados, ${amostraEnc} amostras encerradas/canceladas${logTxt}.`

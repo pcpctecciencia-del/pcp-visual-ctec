@@ -13,7 +13,7 @@
 
   <!-- Folhas de Estilo Modulares -->
   <link rel="stylesheet" href="src/styles/main.css?v=124">
-  <link rel="stylesheet" href="src/styles/patches.css?v=131">
+  <link rel="stylesheet" href="src/styles/patches.css?v=133">
 </head>
 <body class="auth-locked">
   <!-- Tela de Login Corporativa C-TEC (Exigida a cada acesso) -->
@@ -1201,10 +1201,10 @@
   </div>
 
   <div class="cards log-kpi-cards">
-    <div class="card dash-kpi-card kpi-total">
+    <div id=logCardOpen class="card dash-kpi-card kpi-total" style="cursor:pointer">
       <div class="dash-kpi-top"><small>Clientes em aberto</small><span class="dash-kpi-badge">CIGAM</span></div>
       <b id=logKpiClients>0</b>
-      <span id=logKpiClientsSub class="dash-kpi-sub">0 SKUs em pedidos abertos</span>
+      <span id=logKpiClientsSub class="dash-kpi-sub">0 SKUs • 0 un. em aberto</span>
     </div>
     <div id=logCardUnsched class="card dash-kpi-card kpi-att" style="cursor:pointer">
       <div class="dash-kpi-top"><small>Sem data de saída</small><span class="dash-kpi-badge warn">Alinhar</span></div>
@@ -1221,10 +1221,10 @@
       <b id=logKpiDeficit>0</b>
       <span id=logKpiDeficitSub class="dash-kpi-sub">Clique para ver fila por dia</span>
     </div>
-    <div class="card dash-kpi-card kpi-terc">
-      <div class="dash-kpi-top"><small>Volume em pedidos</small><span class="dash-kpi-badge">Unidades</span></div>
-      <b id=logKpiUnits>0</b>
-      <span class="dash-kpi-sub">Soma de todos os pedidos abertos</span>
+    <div id=logCardInvoiced class="card dash-kpi-card kpi-terc" style="cursor:pointer">
+      <div class="dash-kpi-top"><small>Pedidos Faturados</small><span class="dash-kpi-badge good">Baixados</span></div>
+      <b id=logKpiInvoiced>0</b>
+      <span id=logKpiInvoicedSub class="dash-kpi-sub">Retirados da fila em aberto</span>
     </div>
   </div>
 
@@ -1233,6 +1233,7 @@
       <button type="button" class="active" data-logview="clientes">1. Pedidos por Cliente (Definir Saída)</button>
       <button type="button" data-logview="agenda">2. Necessidade por Dia de Saída (PCP × Expedição)</button>
       <button type="button" data-logview="skus">3. Resumo Consolidado por SKU</button>
+      <button type="button" data-logview="faturados">4. Faturados <span id=logCountInvoiced class="log-tab-badge">0</span></button>
     </div>
     <div class="log-import-inline">
       <button id=logGoImport type="button" class="secondary bo-act-btn">Atualizar PDF em Importações CIGAM</button>
@@ -1246,7 +1247,7 @@
         <div class="v73-batch-tabs">
           <button type="button" class="active" data-logbucket="UNSCHEDULED">Sem Data de Saída <span id=logCountUnsched class="v73-batch-counter">0</span></button>
           <button type="button" data-logbucket="SCHEDULED">Saída Programada <span id=logCountSched class="v73-batch-counter">0</span></button>
-          <button type="button" data-logbucket="ALL">Todos os Clientes <span id=logCountAll class="v73-batch-counter">0</span></button>
+          <button type="button" data-logbucket="ALL">Todos em Aberto <span id=logCountAll class="v73-batch-counter">0</span></button>
         </div>
         <div class="log-client-filters">
           <input id=logSearch type="search" placeholder="🔍 Buscar cliente, código, nº pedido ou SKU...">
@@ -1301,6 +1302,29 @@
         <tbody id=logSkuSummaryBody></tbody>
       </table>
     </div>
+  </div>
+
+  <!-- SUB-ABA 4: PEDIDOS FATURADOS / BAIXADOS -->
+  <div id=log_view_faturados class="log-view">
+    <div class="bo-toolbar-card">
+      <div class="bo-toolbar-actions" style="border-top:0;padding-top:0">
+        <div class="bo-actions-left">
+          <input id=logInvSearch type="search" class="log-inline-search" placeholder="🔍 Buscar cliente, nº pedido ou SKU faturado...">
+          <select id=logInvFilter class="log-inv-select">
+            <option value="ALL">Todos os faturados</option>
+            <option value="MANUAL">Marcados manualmente (aguardando próximo PDF)</option>
+            <option value="CIGAM">Baixados automaticamente no CIGAM</option>
+          </select>
+        </div>
+        <div class="bo-actions-right">
+          <button id=logInvExportCsv type="button" class="secondary bo-act-btn">Exportar Faturados (CSV)</button>
+        </div>
+      </div>
+      <div class="qa-tip-inline">
+        <b>Como funciona a baixa de faturados:</b> assim que um pedido for faturado no CIGAM e você importar o novo PDF em <b>Importações CIGAM</b>, ele <b>sai automaticamente</b> da fila em aberto e vem para cá. Se quiser retirar antes do próximo PDF, basta clicar em <b>✓ Faturado</b> no card do cliente (e pode reabrir se precisar).
+      </div>
+    </div>
+    <div id=logInvoicedList class="log-clients-stack"></div>
   </div>
 </section>
 
@@ -1486,13 +1510,13 @@
   <script src="src/js/modules/production-dashboard.js?v=124"></script>
   <script src="src/js/modules/sku-production-analytics.js?v=124"></script>
   <script src="src/js/modules/quality-analysis.js?v=130"></script>
-  <script src="src/js/modules/logistics.js?v=132"></script>
+  <script src="src/js/modules/logistics.js?v=133"></script>
   <script src="src/js/modules/stock-import-init.js?v=131"></script>
 
   <!-- ====================================================================
        Camadas de Evolucao e Regras de Negocio Especificas (V41 a V106)
        ==================================================================== -->
-  <script src="src/js/patches/v41-v52-batches-thirdparty.js?v=132"></script>
+  <script src="src/js/patches/v41-v52-batches-thirdparty.js?v=133"></script>
   <script src="src/js/patches/v55-v69-weekly-overrides-mrp.js?v=124"></script>
   <script src="src/js/patches/v71-v89-samples-export-fixes.js?v=128"></script>
   <script src="src/js/patches/v90-mp-policy.js?v=124"></script>

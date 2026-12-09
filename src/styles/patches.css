@@ -6044,6 +6044,79 @@ body.auth-locked > main {
   color: #334155;
 }
 
+.log-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 800;
+}
+.qa-subtabs button.active .log-tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.log-inv-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #16a34a;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.log-inv-btn:hover {
+  background: #16a34a;
+  color: #ffffff;
+}
+.log-reopen-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.log-reopen-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.log-inv-select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.log-alert-pill.inv-cigam {
+  background: #dcfce7;
+  color: #15803d;
+}
+.log-alert-pill.inv-manual {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.log-client-card.status-invoiced {
+  border-left-color: #16a34a;
+}
+
 @media (max-width: 1280px) {
   .log-kpi-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

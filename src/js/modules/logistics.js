@@ -10,10 +10,15 @@
 (function () {
   'use strict';
 
-  const LOG_STATUSES = ['A Definir', 'Programado', 'Separando', 'Pronto p/ Carga', 'Expedido'];
-  let logActiveView = 'clientes'; // 'clientes' | 'agenda' | 'skus'
+  const LOG_STATUSES = ['A Definir', 'Programado', 'Separando', 'Pronto p/ Carga', 'Faturado'];
+  let logActiveView = 'clientes'; // 'clientes' | 'agenda' | 'skus' | 'faturados'
   let logClientBucket = 'UNSCHEDULED'; // 'UNSCHEDULED' | 'SCHEDULED' | 'ALL'
   let logCollapsedClients = new Set();
+  let logCollapsedInvoiced = new Set();
+
+  function logIsInvoicedStatus(status) {
+    return status === 'Faturado' || status === 'Expedido';
+  }
 
   function logEnsureState() {
     if (!OPS.logistics || typeof OPS.logistics !== 'object') {
@@ -22,12 +27,14 @@
         updatedAt: '',
         clients: [],
         materials: {},
-        schedules: {}
+        schedules: {},
+        invoiced: []
       };
     }
     if (!Array.isArray(OPS.logistics.clients)) OPS.logistics.clients = [];
     if (!OPS.logistics.materials || typeof OPS.logistics.materials !== 'object') OPS.logistics.materials = {};
     if (!OPS.logistics.schedules || typeof OPS.logistics.schedules !== 'object') OPS.logistics.schedules = {};
+    if (!Array.isArray(OPS.logistics.invoiced)) OPS.logistics.invoiced = [];
     return OPS.logistics;
   }
 
@@ -251,34 +258,145 @@
 
   function syncLogisticsFromPdfLines(pdfLines, fileName, dtStr) {
     const st = logEnsureState();
+    const prevClients = Array.isArray(st.clients) ? st.clients.slice() : [];
     const parsed = parseLogisticsFromPdfLines(pdfLines);
+    const nowLabel = dtStr || new Date().toLocaleString('pt-BR');
+    const nowTs = Date.now();
+    const newClientMap = new Map(parsed.clients.map(c => [c.key, c]));
+    let autoInvoicedCount = 0;
+
+    // Detectar automaticamente clientes/pedidos que sairam do relatorio CIGAM (= Faturados / Baixados)
+    if (prevClients.length > 0 && parsed.clients.length > 0) {
+      prevClients.forEach(prev => {
+        const next = newClientMap.get(prev.key);
+        const prevSc = st.schedules[prev.key];
+        const wasManualInv = Boolean(prevSc && logIsInvoicedStatus(prevSc.status));
+
+        if (!next) {
+          // Cliente inteiro saiu do relatorio CIGAM -> Faturado
+          st.invoiced.unshift({
+            id: `${prev.key}|${(prev.pedidos || []).join(',')}|${nowTs}`,
+            clientKey: prev.key,
+            clientCode: prev.clientCode || '',
+            clientName: prev.clientName || '',
+            pedidos: Array.isArray(prev.pedidos) ? prev.pedidos.slice() : [],
+            items: (prev.items || []).map(it => ({
+              cod: it.cod,
+              nome: it.nome,
+              qty: it.qty,
+              pedidos: Array.isArray(it.pedidos) ? it.pedidos.slice() : []
+            })),
+            totalUnits: Number(prev.totalUnits) || 0,
+            shipDate: prevSc?.shipDate || '',
+            note: prevSc?.note || '',
+            invoicedAt: prevSc?.invoicedAt || nowLabel,
+            invoicedTs: nowTs,
+            invoicedBy: wasManualInv ? 'Manual → Confirmado CIGAM' : 'Automático (CIGAM)',
+            sourceFile: fileName || '',
+            partial: false
+          });
+          // Limpar agendamento antigo para que um futuro pedido deste cliente inicie zerado
+          delete st.schedules[prev.key];
+          autoInvoicedCount++;
+          return;
+        }
+
+        // Cliente continua no PDF: verificar se algum pedido especifico dele foi faturado (baixa parcial)
+        const nextPedSet = new Set(next.pedidos || []);
+        const removedPeds = (prev.pedidos || []).filter(p => !nextPedSet.has(p));
+        if (removedPeds.length > 0) {
+          const removedSet = new Set(removedPeds);
+          const nextItemByMat = new Map((next.items || []).map(it => [it.matKey, it]));
+          const removedItems = [];
+          (prev.items || []).forEach(it => {
+            const peds = it.pedidos || [];
+            const hadRemoved = peds.some(p => removedSet.has(p));
+            if (!hadRemoved) return;
+            const stillHas = peds.some(p => !removedSet.has(p));
+            let qRemoved = Number(it.qty) || 0;
+            if (stillHas) {
+              const nextIt = nextItemByMat.get(it.matKey);
+              qRemoved = Math.max(0, Math.round(((Number(it.qty) || 0) - (Number(nextIt?.qty) || 0)) * 1000) / 1000);
+            }
+            if (qRemoved > 0) {
+              removedItems.push({
+                cod: it.cod,
+                nome: it.nome,
+                qty: qRemoved,
+                pedidos: peds.filter(p => removedSet.has(p))
+              });
+            }
+          });
+          const totalRemovedUnits = Math.round(removedItems.reduce((s, it) => s + (Number(it.qty) || 0), 0) * 1000) / 1000;
+          st.invoiced.unshift({
+            id: `${prev.key}|${removedPeds.join(',')}|${nowTs}`,
+            clientKey: prev.key,
+            clientCode: prev.clientCode || '',
+            clientName: prev.clientName || '',
+            pedidos: removedPeds,
+            items: removedItems,
+            totalUnits: totalRemovedUnits,
+            shipDate: prevSc?.shipDate || '',
+            note: prevSc?.note || '',
+            invoicedAt: nowLabel,
+            invoicedTs: nowTs,
+            invoicedBy: 'Automático (CIGAM • Parcial)',
+            sourceFile: fileName || '',
+            partial: true
+          });
+          autoInvoicedCount++;
+        }
+
+        // Se estava marcado manualmente como Faturado nos pedidos antigos, mas chegou um pedido NOVO no PDF, reabrir automaticamente
+        if (wasManualInv) {
+          const oldInvPeds = new Set(Array.isArray(prevSc.invoicedPedidos) ? prevSc.invoicedPedidos : (prev.pedidos || []));
+          const hasBrandNewOrder = (next.pedidos || []).some(p => !oldInvPeds.has(p));
+          if (hasBrandNewOrder) {
+            st.schedules[prev.key] = {
+              shipDate: '',
+              status: 'A Definir',
+              note: prevSc?.note || '',
+              updatedAt: nowTs
+            };
+          }
+        }
+      });
+
+      // Manter historico enxuto com os ultimos 150 faturamentos
+      if (st.invoiced.length > 150) {
+        st.invoiced = st.invoiced.slice(0, 150);
+      }
+    }
+
     st.sourceFile = fileName || '';
-    st.updatedAt = dtStr || new Date().toLocaleString('pt-BR');
+    st.updatedAt = nowLabel;
     st.clients = parsed.clients;
     st.materials = parsed.materials;
 
-    // Preservar agendamentos (shipDate, status, note) ja definidos para clientes que continuam em aberto
-    // e limpar agendamentos muito antigos (> 45 dias) que nao estao mais no PDF
+    // Limpar agendamentos muito antigos (> 45 dias) que nao estao mais no PDF
     const activeKeys = new Set(parsed.clients.map(c => c.key));
-    const cutoff = Date.now() - 45 * 24 * 60 * 60 * 1000;
+    const cutoff = nowTs - 45 * 24 * 60 * 60 * 1000;
     Object.keys(st.schedules).forEach(k => {
       if (!activeKeys.has(k) && Number(st.schedules[k]?.updatedAt || 0) < cutoff) {
         delete st.schedules[k];
       }
     });
-    return parsed.stats;
+    return { ...parsed.stats, invoiced: autoInvoicedCount };
   }
 
   function logGetSchedule(clientKey) {
     const st = logEnsureState();
     const rec = st.schedules[clientKey];
     if (!rec || typeof rec !== 'object') {
-      return { shipDate: '', status: 'A Definir', note: '' };
+      return { shipDate: '', status: 'A Definir', note: '', invoicedAt: '', invoicedPedidos: [] };
     }
+    const rawStatus = String(rec.status || (rec.shipDate ? 'Programado' : 'A Definir'));
     return {
       shipDate: String(rec.shipDate || ''),
-      status: String(rec.status || (rec.shipDate ? 'Programado' : 'A Definir')),
-      note: String(rec.note || '')
+      status: rawStatus === 'Expedido' ? 'Faturado' : rawStatus,
+      note: String(rec.note || ''),
+      invoicedAt: String(rec.invoicedAt || ''),
+      invoicedPedidos: Array.isArray(rec.invoicedPedidos) ? rec.invoicedPedidos : []
     };
   }
 
@@ -290,9 +408,30 @@
       if (patch.shipDate && next.status === 'A Definir') next.status = 'Programado';
       if (!patch.shipDate && next.status === 'Programado') next.status = 'A Definir';
     }
+    if (patch.status !== undefined) {
+      if (logIsInvoicedStatus(patch.status)) {
+        const cli = st.clients.find(c => c.key === clientKey);
+        next.status = 'Faturado';
+        next.invoicedAt = next.invoicedAt || new Date().toLocaleString('pt-BR');
+        next.invoicedPedidos = cli ? (cli.pedidos || []).slice() : (next.invoicedPedidos || []);
+      } else {
+        next.invoicedAt = '';
+        next.invoicedPedidos = [];
+      }
+    }
     st.schedules[clientKey] = next;
     save();
     renderLogistics();
+  }
+
+  function logMarkInvoiced(clientKey, invoiced) {
+    const st = logEnsureState();
+    const cur = logGetSchedule(clientKey);
+    if (invoiced) {
+      logUpdateSchedule(clientKey, { status: 'Faturado' });
+    } else {
+      logUpdateSchedule(clientKey, { status: cur.shipDate ? 'Programado' : 'A Definir' });
+    }
   }
 
   // Mapa de unidades ja programadas no PMP / Programacao Semanal (bateladas ainda nao finalizadas)
@@ -349,13 +488,22 @@
       runningStock[k] = Number(m.physicalStock) || 0;
     });
 
-    // Agrupar clientes por data de saida (excluindo ja "Expedido" da fila de producao)
+    // Agrupar clientes por data de saida.
+    // Se um cliente do PDF atual ja foi marcado manualmente como Faturado,
+    // descontamos suas unidades do estoque fisico (pois ja sairam do galpao) e o tiramos da fila aberta.
     const dayMap = new Map();
     const unscheduledClients = [];
 
     st.clients.forEach(c => {
       const sc = logGetSchedule(c.key);
-      if (sc.status === 'Expedido') return;
+      if (logIsInvoicedStatus(sc.status)) {
+        (c.items || []).forEach(it => {
+          if (runningStock[it.matKey] !== undefined) {
+            runningStock[it.matKey] = Math.max(0, Math.round((runningStock[it.matKey] - (Number(it.qty) || 0)) * 1000) / 1000);
+          }
+        });
+        return;
+      }
       if (sc.shipDate) {
         if (!dayMap.has(sc.shipDate)) dayMap.set(sc.shipDate, []);
         dayMap.get(sc.shipDate).push({ client: c, schedule: sc });
@@ -455,19 +603,28 @@
 
   function logRenderKpisAndHero(days) {
     const st = logEnsureState();
-    const totalClients = st.clients.length;
+    let openClientsCount = 0;
     let scheduledCount = 0;
     let unscheduledCount = 0;
-    let shippedCount = 0;
-    let totalUnits = 0;
+    let manualInvoicedCount = 0;
+    let openUnits = 0;
+    const openMatKeys = new Set();
 
     st.clients.forEach(c => {
       const sc = logGetSchedule(c.key);
-      totalUnits += Number(c.totalUnits) || 0;
-      if (sc.status === 'Expedido') shippedCount++;
-      else if (sc.shipDate) scheduledCount++;
+      if (logIsInvoicedStatus(sc.status)) {
+        manualInvoicedCount++;
+        return;
+      }
+      openClientsCount++;
+      openUnits += Number(c.totalUnits) || 0;
+      (c.items || []).forEach(it => openMatKeys.add(it.matKey));
+      if (sc.shipDate) scheduledCount++;
       else unscheduledCount++;
     });
+
+    const autoInvoicedCount = (st.invoiced || []).length;
+    const totalInvoicedCount = manualInvoicedCount + autoInvoicedCount;
 
     const scheduledDeficitSkus = new Set();
     let scheduledProduceKg = 0;
@@ -482,22 +639,28 @@
 
     const allDeficitSkus = Object.values(st.materials).filter(m => !m.isAccessory && m.minEst < 0).length;
 
-    if ($('logKpiClients')) $('logKpiClients').textContent = totalClients.toLocaleString('pt-BR');
-    if ($('logKpiClientsSub')) $('logKpiClientsSub').textContent = `${Object.keys(st.materials).length} SKUs em pedidos abertos`;
+    if ($('logKpiClients')) $('logKpiClients').textContent = openClientsCount.toLocaleString('pt-BR');
+    if ($('logKpiClientsSub')) $('logKpiClientsSub').textContent = `${openMatKeys.size} SKUs • ${logFmtQty(openUnits)} un. em aberto`;
     if ($('logKpiUnsched')) $('logKpiUnsched').textContent = unscheduledCount.toLocaleString('pt-BR');
     if ($('logKpiSched')) $('logKpiSched').textContent = scheduledCount.toLocaleString('pt-BR');
-    if ($('logKpiSchedSub')) $('logKpiSchedSub').textContent = shippedCount ? `${shippedCount} marcado(s) como expedido` : 'Com dia de saída definido';
+    if ($('logKpiSchedSub')) $('logKpiSchedSub').textContent = 'Com dia de saída definido';
     if ($('logKpiDeficit')) $('logKpiDeficit').textContent = scheduledDeficitSkus.size.toLocaleString('pt-BR');
     if ($('logKpiDeficitSub')) {
       $('logKpiDeficitSub').textContent = scheduledDeficitSkus.size > 0
         ? `~${Math.round(scheduledProduceKg).toLocaleString('pt-BR')} kg p/ saídas agendadas (${allDeficitSkus} no geral)`
         : `${allDeficitSkus} SKU(s) com saldo negativo no relatório`;
     }
-    if ($('logKpiUnits')) $('logKpiUnits').textContent = logFmtQty(totalUnits);
+    if ($('logKpiInvoiced')) $('logKpiInvoiced').textContent = totalInvoicedCount.toLocaleString('pt-BR');
+    if ($('logKpiInvoicedSub')) {
+      $('logKpiInvoicedSub').textContent = manualInvoicedCount
+        ? `${manualInvoicedCount} manual(is) • ${autoInvoicedCount} baixado(s) no CIGAM`
+        : `${autoInvoicedCount} baixado(s) automaticamente no CIGAM`;
+    }
 
     if ($('logCountUnsched')) $('logCountUnsched').textContent = unscheduledCount;
     if ($('logCountSched')) $('logCountSched').textContent = scheduledCount;
-    if ($('logCountAll')) $('logCountAll').textContent = totalClients;
+    if ($('logCountAll')) $('logCountAll').textContent = openClientsCount;
+    if ($('logCountInvoiced')) $('logCountInvoiced').textContent = totalInvoicedCount;
 
     if ($('logHeroMeta')) {
       if (st.sourceFile) {
@@ -507,7 +670,7 @@
           <div>
             <small>Base CIGAM carregada</small>
             <b>${escHtml(st.sourceFile)}</b>
-            <span>${escHtml(st.updatedAt || '')} • ${totalClients} clientes • ${scheduledCount} saídas definidas</span>
+            <span>${escHtml(st.updatedAt || '')} • ${openClientsCount} abertos • ${scheduledCount} saídas • ${totalInvoicedCount} faturados</span>
           </div>`;
       } else {
         $('logHeroMeta').innerHTML = `
@@ -542,8 +705,10 @@
 
     let list = st.clients.filter(c => {
       const sc = logGetSchedule(c.key);
-      if (logClientBucket === 'UNSCHEDULED' && (sc.shipDate || sc.status === 'Expedido')) return false;
-      if (logClientBucket === 'SCHEDULED' && (!sc.shipDate && sc.status !== 'Expedido')) return false;
+      // Pedidos ja marcados como Faturados saem automaticamente da fila em aberto (vao para a aba 4. Faturados)
+      if (logIsInvoicedStatus(sc.status)) return false;
+      if (logClientBucket === 'UNSCHEDULED' && sc.shipDate) return false;
+      if (logClientBucket === 'SCHEDULED' && !sc.shipDate) return false;
       if (onlyDeficit) {
         const hasDef = c.items.some(it => !it.isAccessory && Number(st.materials[it.matKey]?.minEst ?? 0) < 0);
         if (!hasDef) return false;
@@ -591,7 +756,7 @@
       const sc = logGetSchedule(c.key);
       const deficitItems = c.items.filter(it => !it.isAccessory && Number(st.materials[it.matKey]?.minEst ?? 0) < 0);
       const isCollapsed = logCollapsedClients.has(c.key);
-      const statusCls = sc.status === 'Expedido' ? 'done' : sc.status === 'Pronto p/ Carga' ? 'ok' : sc.shipDate ? 'sched' : 'pend';
+      const statusCls = logIsInvoicedStatus(sc.status) ? 'done' : sc.status === 'Pronto p/ Carga' ? 'ok' : sc.shipDate ? 'sched' : 'pend';
 
       return `<div class="log-client-card status-${statusCls}">
         <div class="log-client-head">
@@ -630,6 +795,7 @@
               <small>Transportadora / Obs.</small>
               <input type="text" class="log-note-inp" data-logkey="${escHtml(c.key)}" value="${escHtml(sc.note)}" placeholder="Ex.: Retira manhã, Transp. X...">
             </label>
+            <button type="button" class="log-inv-btn" data-loginvoice="${escHtml(c.key)}" title="Marcar como faturado e retirar da fila em aberto">✓ Faturado</button>
           </div>
         </div>
         <div class="log-client-body ${isCollapsed ? 'collapsed' : ''}">
@@ -691,6 +857,9 @@
     });
     wrap.querySelectorAll('.log-note-inp').forEach(inp => {
       inp.onchange = () => logUpdateSchedule(inp.dataset.logkey, { note: inp.value.trim() });
+    });
+    wrap.querySelectorAll('[data-loginvoice]').forEach(btn => {
+      btn.onclick = () => logMarkInvoiced(btn.dataset.loginvoice, true);
     });
   }
 
@@ -800,13 +969,17 @@
     const rows = Object.values(st.materials).map(mat => {
       let schedQty = 0;
       let unschedQty = 0;
+      let manualInvQty = 0;
       let firstDate = '';
       const buyers = [];
       st.clients.forEach(c => {
         const sc = logGetSchedule(c.key);
-        if (sc.status === 'Expedido') return;
         const it = c.items.find(x => x.matKey === mat.key);
         if (!it) return;
+        if (logIsInvoicedStatus(sc.status)) {
+          manualInvQty += it.qty;
+          return;
+        }
         if (sc.shipDate) {
           schedQty += it.qty;
           if (!firstDate || sc.shipDate < firstDate) firstDate = sc.shipDate;
@@ -815,21 +988,24 @@
         }
         buyers.push({ name: c.clientName, qty: it.qty, date: sc.shipDate });
       });
-      const deficitTotal = mat.isAccessory ? 0 : Math.max(0, -mat.minEst);
+      const openOrdered = Math.round((schedQty + unschedQty) * 1000) / 1000;
+      const openPhysical = Math.max(0, Math.round((Number(mat.physicalStock || 0) - manualInvQty) * 1000) / 1000);
+      const deficitTotal = mat.isAccessory ? 0 : Math.max(0, Math.round((openOrdered - openPhysical) * 1000) / 1000);
       const plannedPmp = logFindPlannedQty(mat, pmpMaps);
-      return { mat, schedQty, unschedQty, firstDate, buyers, deficitTotal, plannedPmp };
+      return { mat, schedQty, unschedQty, openOrdered, openPhysical, firstDate, buyers, deficitTotal, plannedPmp };
     }).filter(r => {
+      if (r.openOrdered <= 0) return false;
       if (!q) return true;
       return norm(`${r.mat.cod} ${r.mat.nome} ${r.mat.produto} ${r.buyers.map(b => b.name).join(' ')}`).includes(q);
     }).sort((a, b) => {
       if ((b.deficitTotal > 0 ? 1 : 0) !== (a.deficitTotal > 0 ? 1 : 0)) return b.deficitTotal - a.deficitTotal;
       const fa = a.firstDate || '9999-99-99', fb = b.firstDate || '9999-99-99';
       if (fa !== fb) return fa.localeCompare(fb);
-      return b.mat.totalOrdered - a.mat.totalOrdered;
+      return b.openOrdered - a.openOrdered;
     });
 
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty-table-msg">Nenhum SKU encontrado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-table-msg">Nenhum SKU em aberto encontrado.</td></tr>';
       return;
     }
 
@@ -839,14 +1015,193 @@
         <td class="col-center"><span class="muted">${escHtml(m.cod)}</span></td>
         <td><b>${escHtml(m.nome)}</b></td>
         <td class="col-center">${r.firstDate ? `<span class="qa-lot-pill">${logFmtDateBR(r.firstDate)}</span>` : '<span class="qa-lot-empty">A definir</span>'}</td>
-        <td class="col-center"><b>${logFmtQty(m.totalOrdered)}</b></td>
+        <td class="col-center"><b>${logFmtQty(r.openOrdered)}</b></td>
         <td class="col-center">${logFmtQty(r.schedQty)}</td>
         <td class="col-center">${logFmtQty(r.unschedQty)}</td>
-        <td class="col-center">${logFmtQty(m.physicalStock)}</td>
+        <td class="col-center">${logFmtQty(r.openPhysical)}</td>
         <td class="col-center">${r.deficitTotal > 0 ? `<span class="bo-bal-pill neg">-${logFmtQty(r.deficitTotal)}</span>` : '<span class="bo-bal-pill pos">OK</span>'}</td>
         <td><div class="log-cli-break">${r.buyers.map(b => `<span>${escHtml(b.name)} <b>(${logFmtQty(b.qty)}${b.date ? ' • ' + logFmtDateBR(b.date).slice(0, 5) : ''})</b></span>`).join('')}</div></td>
       </tr>`;
     }).join('');
+  }
+
+  function logCollectInvoicedEntries() {
+    const st = logEnsureState();
+    const list = [];
+
+    // 1. Clientes marcados manualmente como Faturados que ainda constam no PDF atual
+    st.clients.forEach(c => {
+      const sc = logGetSchedule(c.key);
+      if (!logIsInvoicedStatus(sc.status)) return;
+      list.push({
+        kind: 'MANUAL',
+        id: 'manual|' + c.key,
+        clientKey: c.key,
+        clientCode: c.clientCode || '',
+        clientName: c.clientName || '',
+        pedidos: Array.isArray(c.pedidos) ? c.pedidos : [],
+        items: Array.isArray(c.items) ? c.items : [],
+        totalUnits: Number(c.totalUnits) || 0,
+        shipDate: sc.shipDate || '',
+        note: sc.note || '',
+        invoicedAt: sc.invoicedAt || st.updatedAt || '',
+        invoicedBy: 'Faturado (Manual — aguardando próximo PDF)',
+        sourceFile: st.sourceFile || '',
+        partial: false
+      });
+    });
+
+    // 2. Pedidos baixados automaticamente ao sumirem do PDF CIGAM
+    (st.invoiced || []).forEach(rec => {
+      list.push({
+        kind: 'CIGAM',
+        id: rec.id || ('cigam|' + rec.clientKey + '|' + rec.invoicedAt),
+        clientKey: rec.clientKey || '',
+        clientCode: rec.clientCode || '',
+        clientName: rec.clientName || '',
+        pedidos: Array.isArray(rec.pedidos) ? rec.pedidos : [],
+        items: Array.isArray(rec.items) ? rec.items : [],
+        totalUnits: Number(rec.totalUnits) || 0,
+        shipDate: rec.shipDate || '',
+        note: rec.note || '',
+        invoicedAt: rec.invoicedAt || '',
+        invoicedBy: rec.invoicedBy || 'Automático (CIGAM)',
+        sourceFile: rec.sourceFile || '',
+        partial: Boolean(rec.partial)
+      });
+    });
+
+    return list;
+  }
+
+  function logRenderInvoicedView() {
+    const wrap = $('logInvoicedList');
+    if (!wrap) return;
+    const q = norm($('logInvSearch')?.value || '');
+    const mode = $('logInvFilter')?.value || 'ALL';
+
+    let entries = logCollectInvoicedEntries().filter(e => {
+      if (mode === 'MANUAL' && e.kind !== 'MANUAL') return false;
+      if (mode === 'CIGAM' && e.kind !== 'CIGAM') return false;
+      if (q) {
+        const hay = norm([
+          e.clientCode,
+          e.clientName,
+          e.pedidos.join(' '),
+          e.invoicedAt,
+          e.invoicedBy,
+          e.note,
+          e.items.map(it => `${it.cod} ${it.nome}`).join(' ')
+        ].join(' '));
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!entries.length) {
+      wrap.innerHTML = `<div class="log-empty-card">
+        <h3>Nenhum pedido faturado registrado</h3>
+        <p>Quando um pedido for faturado no CIGAM e você importar o novo PDF em <b>Importações CIGAM</b>, ele sairá automaticamente da lista em aberto e aparecerá aqui. Você também pode clicar em <b>✓ Faturado</b> no card de qualquer cliente para dar baixa imediata.</p>
+      </div>`;
+      return;
+    }
+
+    wrap.innerHTML = entries.map(e => {
+      const isCollapsed = logCollapsedInvoiced.has(e.id);
+      const pillCls = e.kind === 'MANUAL' ? 'inv-manual' : 'inv-cigam';
+      return `<div class="log-client-card status-invoiced">
+        <div class="log-client-head">
+          <div class="log-client-title">
+            <div class="log-client-name-row">
+              <button type="button" class="log-collapse-btn" data-loginvtoggle="${escHtml(e.id)}" title="Recolher / expandir itens">${isCollapsed ? '▸' : '▾'}</button>
+              ${e.clientCode ? `<span class="log-code-tag">${escHtml(e.clientCode)}</span>` : ''}
+              <b>${escHtml(e.clientName)}</b>
+              <span class="log-alert-pill ${pillCls}">✓ ${escHtml(e.invoicedBy)}</span>
+            </div>
+            <div class="log-client-meta">
+              <span>Pedidos: ${e.pedidos.map(p => `<b class="log-ped-chip">#${escHtml(p)}</b>`).join(' ') || '<span class="muted">—</span>'}</span>
+              <span>• <b>${e.items.length}</b> SKU(s)</span>
+              <span>• <b>${logFmtQty(e.totalUnits)}</b> un.</span>
+              ${e.invoicedAt ? `<span>• Baixado em: <b>${escHtml(e.invoicedAt)}</b></span>` : ''}
+              ${e.shipDate ? `<span>• Saída prevista: <b>${logFmtDateBR(e.shipDate)}</b></span>` : ''}
+              ${e.note ? `<span>• Obs.: ${escHtml(e.note)}</span>` : ''}
+            </div>
+          </div>
+          <div class="log-client-controls">
+            ${e.kind === 'MANUAL'
+              ? `<button type="button" class="log-reopen-btn" data-logreopen="${escHtml(e.clientKey)}" title="Voltar este pedido para a fila em aberto">↩ Reabrir pedido</button>`
+              : `<button type="button" class="log-reopen-btn" data-loginvdel="${escHtml(e.id)}" title="Remover registro do histórico">Remover</button>`}
+          </div>
+        </div>
+        <div class="log-client-body ${isCollapsed ? 'collapsed' : ''}">
+          <table class="log-sku-table">
+            <thead>
+              <tr>
+                <th class="col-center">Cód.</th>
+                <th>Material / SKU</th>
+                <th class="col-center">Pedido(s)</th>
+                <th class="col-center">Qtd. Faturada</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${e.items.length ? e.items.map(it => `<tr>
+                <td class="col-center"><span class="muted">${escHtml(it.cod || '')}</span></td>
+                <td><b>${escHtml(it.nome || '')}</b></td>
+                <td class="col-center">${(it.pedidos || []).map(p => `<span class="log-ped-mini">#${escHtml(p)}</span>`).join(' ')}</td>
+                <td class="col-center"><b class="log-qty-strong">${logFmtQty(it.qty)}</b></td>
+              </tr>`).join('') : '<tr><td colspan="4" class="empty-table-msg">Sem detalhamento de itens.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    }).join('');
+
+    wrap.querySelectorAll('[data-loginvtoggle]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.loginvtoggle;
+        if (logCollapsedInvoiced.has(id)) logCollapsedInvoiced.delete(id);
+        else logCollapsedInvoiced.add(id);
+        logRenderInvoicedView();
+      };
+    });
+    wrap.querySelectorAll('[data-logreopen]').forEach(btn => {
+      btn.onclick = () => logMarkInvoiced(btn.dataset.logreopen, false);
+    });
+    wrap.querySelectorAll('[data-loginvdel]').forEach(btn => {
+      btn.onclick = () => {
+        const st = logEnsureState();
+        st.invoiced = (st.invoiced || []).filter(x => (x.id || ('cigam|' + x.clientKey + '|' + x.invoicedAt)) !== btn.dataset.loginvdel);
+        save();
+        renderLogistics();
+      };
+    });
+  }
+
+  function logExportInvoicedCsv() {
+    const entries = logCollectInvoicedEntries();
+    if (!entries.length) {
+      alert('Não há pedidos faturados registrados para exportar.');
+      return;
+    }
+    const header = ['Baixado em', 'Origem', 'Cód. Cliente', 'Cliente', 'Pedidos', 'Saída Prevista', 'Obs.', 'Cód. SKU', 'Material / SKU', 'Qtd. Faturada'];
+    const lines = [header.join(';')];
+    entries.forEach(e => {
+      (e.items.length ? e.items : [{ cod: '', nome: '', qty: e.totalUnits }]).forEach(it => {
+        lines.push([
+          e.invoicedAt,
+          e.invoicedBy,
+          e.clientCode,
+          e.clientName,
+          e.pedidos.join(' / '),
+          e.shipDate ? logFmtDateBR(e.shipDate) : '',
+          e.note,
+          it.cod || '',
+          it.nome || '',
+          logFmtQty(it.qty)
+        ].map(escCsv).join(';'));
+      });
+    });
+    downloadTextFile(`Logistica_Pedidos_Faturados_${logTodayIso(0)}.csv`, '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
   }
 
   function logExportAgendaCsv() {
@@ -952,6 +1307,7 @@
     if (logActiveView === 'clientes') logRenderClientsView();
     else if (logActiveView === 'agenda') logRenderAgendaView(days);
     else if (logActiveView === 'skus') logRenderSkuSummaryView();
+    else if (logActiveView === 'faturados') logRenderInvoicedView();
   }
 
   function wireLogisticsModule() {
@@ -976,6 +1332,9 @@
     if ($('logAgendaIncludeUnsched')) $('logAgendaIncludeUnsched').onchange = () => logRenderAgendaView(logComputeDailyWaterfall());
     if ($('logAgendaSearch')) $('logAgendaSearch').oninput = () => logRenderAgendaView(logComputeDailyWaterfall());
     if ($('logSkuSearch')) $('logSkuSearch').oninput = logRenderSkuSummaryView;
+    if ($('logInvSearch')) $('logInvSearch').oninput = logRenderInvoicedView;
+    if ($('logInvFilter')) $('logInvFilter').onchange = logRenderInvoicedView;
+    if ($('logInvExportCsv')) $('logInvExportCsv').onclick = logExportInvoicedCsv;
     if ($('logExportCsv')) $('logExportCsv').onclick = logExportAgendaCsv;
     if ($('logPrintPdf')) $('logPrintPdf').onclick = logPrintAgendaPdf;
 
@@ -986,9 +1345,11 @@
     }
 
     // KPI cards clicaveis para navegacao rapida
+    if ($('logCardOpen')) $('logCardOpen').onclick = () => { logClientBucket = 'ALL'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'ALL')); logSetView('clientes'); };
     if ($('logCardUnsched')) $('logCardUnsched').onclick = () => { logClientBucket = 'UNSCHEDULED'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'UNSCHEDULED')); logSetView('clientes'); };
     if ($('logCardSched')) $('logCardSched').onclick = () => { logClientBucket = 'SCHEDULED'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'SCHEDULED')); logSetView('clientes'); };
     if ($('logCardDeficit')) $('logCardDeficit').onclick = () => { if ($('logAgendaOnlyNeed')) $('logAgendaOnlyNeed').checked = true; logSetView('agenda'); };
+    if ($('logCardInvoiced')) $('logCardInvoiced').onclick = () => logSetView('faturados');
   }
 
   window.syncLogisticsFromPdfLines = syncLogisticsFromPdfLines;

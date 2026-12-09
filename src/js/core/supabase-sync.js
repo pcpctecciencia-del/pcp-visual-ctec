@@ -737,7 +737,8 @@
         OPS?.dorumPeracidAllSizesV116 &&
         OPS?.relatorio3011Tarde2SyncV116 &&
         OPS?.phytomaisCadastroV127 &&
-        OPS?.neutrolBolCadastroV129
+        OPS?.neutrolBolCadastroV129 &&
+        OPS?.mastergreenCadastroV130
       );
       try { if (typeof window.applyFormulaOverrides === 'function') window.applyFormulaOverrides(); } catch (e) {}
       try { if (typeof window.v102Run === 'function') window.v102Run(); } catch (e) {}
@@ -751,7 +752,8 @@
         OPS?.dorumPeracidAllSizesV116 ||
         OPS?.relatorio3011Tarde2SyncV116 ||
         OPS?.phytomaisCadastroV127 ||
-        OPS?.neutrolBolCadastroV129
+        OPS?.neutrolBolCadastroV129 ||
+        OPS?.mastergreenCadastroV130
       );
 
       origSave();

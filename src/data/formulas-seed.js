@@ -4833,6 +4833,43 @@ const FORMULAS= [
         "pct": 3.5
       }
     ]
+  },
+  {
+    "name": "MASTERGREEN",
+    "status": "BASE",
+    "base": "",
+    "note": "Fertilizante CROP terceirizado (2.800 kg padrão, densidade 1,20).",
+    "pending": false,
+    "components": [
+      {
+        "material": "AGUA",
+        "pct": 21.9
+      },
+      {
+        "material": "ISOTIAZOLINONAS MISTURA (CONSERVE CX)",
+        "pct": 0.1
+      },
+      {
+        "material": "UREIA 46%",
+        "pct": 24.0
+      },
+      {
+        "material": "UAN 32",
+        "pct": 44.0
+      },
+      {
+        "material": "ACIDO HUMICO",
+        "pct": 1.0
+      },
+      {
+        "material": "GLICERINA BIDESTILADA VEGETAL",
+        "pct": 6.0
+      },
+      {
+        "material": "PROPIONATO DE POTASSIO",
+        "pct": 3.0
+      }
+    ]
   }
 ];
 
@@ -6068,5 +6105,13 @@ const PROD_FORMULA= [
     "note": "Bolívia — usa a mesma fórmula do Surfa Drop Neutrol.",
     "active": true,
     "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "MASTERGREEN",
+    "formula": "MASTERGREEN",
+    "relation": "BASE",
+    "note": "Fertilizante CROP terceirizado (2.800 kg padrão, densidade 1,20).",
+    "active": true,
+    "line": "MAPA AGRÍCOLA FERTILIZANTES"
   }
 ];

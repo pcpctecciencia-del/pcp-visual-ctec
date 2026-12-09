@@ -538,6 +538,50 @@ function v106MergeAliases(){
     OPS.neutrolBolCadastroV129=true;
   }catch(e){console.error('V129 Neutrol BOL init',e)}
 
+  // V130: Cadastro completo de MASTERGREEN (Fertilizante CROP terceirizado, 2.800 kg, densidade 1,20)
+  // + Cadastro das novas materias-primas UAN 32 e PROPIONATO DE POTASSIO
+  try{
+    if(typeof MP!=='undefined'&&MP){
+      MP.stock=MP.stock||{};
+      if(MP.stock['UAN 32']===undefined)MP.stock['UAN 32']=0;
+      if(MP.stock['PROPIONATO DE POTASSIO']===undefined)MP.stock['PROPIONATO DE POTASSIO']=0;
+    }
+    ['1','5','20','50','200'].forEach(ap=>{
+      const itemName=`MASTERGREEN ${ap}L`;
+      let row=(D||[]).find(z=>norm(z.produto)==='MASTERGREEN'&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(ap)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!row){
+        row={linha:'MAPA AGRÍCOLA FERTILIZANTES',produto:'MASTERGREEN',ap,item:itemName,cod:'',ref:0,att:0,est:'',atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
+        D.push(row);
+      }else{
+        row.linha='MAPA AGRÍCOLA FERTILIZANTES';
+        row.produto='MASTERGREEN';
+        row.ap=ap;
+        row.item=itemName;
+        row.tipo='Terceirizado';
+        row.terceiroPedido=true;
+        row.marca='Terceirizada';
+        row.fabricacao='Interna';
+        if(!OPS.mastergreenCadastroV130){
+          row.pedidoAtivo=true;
+          row.semPedido=false;
+        }
+      }
+    });
+    if(typeof BATCH_REFS!=='undefined' && (BATCH_REFS['MASTERGREEN']===undefined||BATCH_REFS['MASTERGREEN']==='')){
+      BATCH_REFS['MASTERGREEN']=2800;
+    }
+    if(OPS){
+      OPS.formulaLinks=OPS.formulaLinks||{};
+      if(!OPS.formulaLinks['MASTERGREEN']){
+        OPS.formulaLinks['MASTERGREEN']={product:'MASTERGREEN',formula:'MASTERGREEN',relation:'BASE',note:'Fertilizante CROP terceirizado (2.800 kg padrão, densidade 1,20).',active:true,line:'MAPA AGRÍCOLA FERTILIZANTES',updatedAt:Date.now()};
+      }
+      OPS.density=OPS.density||{};
+      if(!OPS.density['MASTERGREEN'])OPS.density['MASTERGREEN']=1.2;
+    }
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.mastergreenCadastroV130=true;
+  }catch(e){console.error('V130 Mastergreen init',e)}
+
   // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
   try{
     v114UnifySamplesAndSortSectors(false);
@@ -981,6 +1025,20 @@ find=function(c,n){
       if(c&&!String(nx.cod||'').trim())nx.cod=String(c||'').trim();
       nx.linha='MAPA AGRÍCOLA ADJUVANTES';nx.produto=nbProd;nx.ap=nbSz;nx.item=`${nbProd} ${nbSz}L`;nx.pedidoAtivo=true;nx.semPedido=false;
       return nx;
+    }
+  }
+  // V130: Reconhecimento automatico de MASTERGREEN no importador CIGAM
+  if(/MASTER\s*GREEN/.test(phytoNorm)&&!(/150\s*ML|\bAMOSTRA\b/i.test(String(n||'')))){
+    const mgSz=(phytoNorm.match(/\b(1|5|20|50|200)\s*(?:L|KG)\b/)||[])[1];
+    if(mgSz){
+      let mx=(D||[]).find(z=>norm(z.produto)==='MASTERGREEN'&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(mgSz)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!mx){
+        mx={linha:'MAPA AGRÍCOLA FERTILIZANTES',produto:'MASTERGREEN',ap:mgSz,item:`MASTERGREEN ${mgSz}L`,cod:String(c||'').trim(),ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna'};
+        D.push(mx);
+      }
+      if(c&&!String(mx.cod||'').trim())mx.cod=String(c||'').trim();
+      mx.linha='MAPA AGRÍCOLA FERTILIZANTES';mx.produto='MASTERGREEN';mx.ap=mgSz;mx.item=`MASTERGREEN ${mgSz}L`;mx.tipo='Terceirizado';mx.terceiroPedido=true;mx.pedidoAtivo=true;mx.semPedido=false;
+      return mx;
     }
   }
   if(rule){

@@ -222,19 +222,69 @@ function v75NormalizeSamples(){
 
 /* Uma única linha de amostra 150 mL por produto na criação da batelada.
    Exibe sempre todas as apresentações cadastradas do produto selecionado na batelada,
-   mesmo quando for terceirizado ou sob demanda com pedido em mãos antes de sair no relatório CIGAM. */
+   e garante que TODOS os produtos terceirizados (mesmo sem pedido ativo no CIGAM)
+   possam ter litragens lançadas imediatamente para produção semanal. */
 productSkus=function(prod){
   const all=(D||[]).filter(x=>norm(x.produto)===norm(prod));
   let main=all.filter(x=>!isSampleSku(x));
+  const isThirdProd=(
+    all.some(x=>typeof isThird==='function'&&isThird(x)) ||
+    (typeof productIsThird==='function'&&productIsThird(prod)) ||
+    (typeof v48IsContractProduct==='function'&&v48IsContractProduct(prod))
+  );
   if(!main.length && typeof v46PackRows==='function'){
     const virtual=v46PackRows(prod,norm(prod)===norm('Tec Oxi PY')?'Tec Oxi Exportação':prod)||[];
     virtual.forEach(r=>{
-      let exists=(D||[]).find(x=>norm(x.item)===norm(r.item));
-      if(!exists){D.push(r);exists=r;}
-      if(!main.includes(exists))main.push(exists);
+      if(isThirdProd){
+        r.tipo='Terceirizado';r.terceiroPedido=true;r.semPedido=true;r.virtualThird=true;
+        if(!main.some(m=>norm(m.item)===norm(r.item)))main.push(r);
+      }else{
+        let exists=(D||[]).find(x=>norm(x.item)===norm(r.item));
+        if(!exists){D.push(r);exists=r;}
+        if(!main.includes(exists))main.push(exists);
+      }
     });
   }
   if(norm(prod)==='TABLETE CLOR'||norm(prod)==='TABLET CLOR')return main;
+
+  // V127: Para QUALQUER produto terceirizado (ou produto sem apresentacao principal),
+  // liberar todas as litragens padrao (1L, 5L, 20L, 50L, 200L) para lancamento antes mesmo do pedido entrar no CIGAM
+  if(isThirdProd || !main.length){
+    const pm=(typeof packMaster==='function')?packMaster(prod):null;
+    const tm=(typeof tankMaster==='function')?tankMaster(prod):null;
+    const prodLine=(main[0]?.linha||all[0]?.linha||pm?.line||tm?.line||'ANVISA');
+    const useKg=main.some(x=>apInfo(x.ap||x.item||'').kind==='KG');
+    const defaultSizes=['1','5','20','50','200'];
+    const hasSize=(sz)=>main.some(x=>{
+      const info=apInfo(x.ap||x.item||'');
+      const v=info.kind==='KG'?info.kg:(info.kind==='L'?info.liters:null);
+      return v!==null&&Number(v)===Number(sz);
+    });
+    defaultSizes.forEach(sz=>{
+      if(hasSize(sz))return;
+      const unit=useKg?'KG':'L';
+      main.push({
+        linha:prodLine,
+        produto:prod,
+        ap:useKg?`${sz} KG`:sz,
+        item:`${prod} ${sz}${unit}`,
+        cod:'',
+        ref:0,
+        att:0,
+        est:'',
+        atual:'',
+        pedidoAtivo:false,
+        semPedido:isThirdProd,
+        hist:[],
+        tipo:isThirdProd?'Terceirizado':'Próprio',
+        terceiroPedido:isThirdProd,
+        marca:isThirdProd?'Terceirizada':'',
+        sobDemanda:true,
+        virtualThird:true
+      });
+    });
+  }
+
   const samples=all.filter(isSampleSku).sort((a,b)=>{
     const ar=String(a.cod||'').trim()?0:1, br=String(b.cod||'').trim()?0:1;
     if(ar!==br)return ar-br;

@@ -475,6 +475,43 @@ function v106MergeAliases(){
     OPS.perolaCadastroV113=true;
   }catch(e){console.error('V113 Perola Ultra/Green init',e)}
 
+  // V127: Cadastro completo de PHYTOMAIS (Fertilizante CROP terceirizado, 2.800 kg, liberado para producao semanal)
+  try{
+    const PHYTOMAIS_APS=['1','5','20','50','200'];
+    PHYTOMAIS_APS.forEach(ap=>{
+      const itemName=`PHYTOMAIS ${ap}L`;
+      let row=(D||[]).find(z=>norm(z.produto)==='PHYTOMAIS'&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(ap)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!row){
+        row={linha:'MAPA AGRÍCOLA FERTILIZANTES',produto:'PHYTOMAIS',ap,item:itemName,cod:'',ref:0,att:0,est:'',atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
+        D.push(row);
+      }else{
+        row.linha='MAPA AGRÍCOLA FERTILIZANTES';
+        row.produto='PHYTOMAIS';
+        row.ap=ap;
+        row.item=itemName;
+        row.tipo='Terceirizado';
+        row.terceiroPedido=true;
+        row.marca='Terceirizada';
+        row.fabricacao='Interna';
+        if(!OPS.phytomaisCadastroV127){
+          row.pedidoAtivo=true;
+          row.semPedido=false;
+        }
+      }
+    });
+    if(typeof BATCH_REFS!=='undefined' && (BATCH_REFS['PHYTOMAIS']===undefined||BATCH_REFS['PHYTOMAIS']==='')){
+      BATCH_REFS['PHYTOMAIS']=2800;
+    }
+    if(OPS){
+      OPS.formulaLinks=OPS.formulaLinks||{};
+      if(!OPS.formulaLinks['PHYTOMAIS']){
+        OPS.formulaLinks['PHYTOMAIS']={product:'PHYTOMAIS',formula:'PHYTOMAIS',relation:'BASE',note:'Fertilizante CROP terceirizado (2.800 kg padrão).',active:true,line:'MAPA AGRÍCOLA FERTILIZANTES',updatedAt:Date.now()};
+      }
+    }
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.phytomaisCadastroV127=true;
+  }catch(e){console.error('V127 Phytomais init',e)}
+
   // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
   try{
     v114UnifySamplesAndSortSectors(false);
@@ -889,6 +926,21 @@ find=function(c,n){
     }
     x.linha='MAPA AGRÍCOLA ADJUVANTES';x.produto=pName;x.ap=pAp;x.item=`${pName} ${pAp}L`;x.cod=pCod;x.tipo='Terceirizado';x.terceiroPedido=true;
     return x;
+  }
+  // V127: Reconhecimento automatico de PHYTOMAIS no importador CIGAM assim que pedidos aparecerem no PDF
+  const phytoNorm=norm(n||'');
+  if(phytoNorm.includes('PHYTOMAIS')&&!(/150\s*ML|\bAMOSTRA\b/i.test(String(n||'')))){
+    const phSz=(phytoNorm.match(/\b(1|5|20|50|200)\s*(?:L|KG)\b/)||[])[1];
+    if(phSz){
+      let px=(D||[]).find(z=>norm(z.produto)==='PHYTOMAIS'&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(phSz)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!px){
+        px={linha:'MAPA AGRÍCOLA FERTILIZANTES',produto:'PHYTOMAIS',ap:phSz,item:`PHYTOMAIS ${phSz}L`,cod:String(c||'').trim(),ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna'};
+        D.push(px);
+      }
+      if(c&&!String(px.cod||'').trim())px.cod=String(c||'').trim();
+      px.linha='MAPA AGRÍCOLA FERTILIZANTES';px.produto='PHYTOMAIS';px.ap=phSz;px.item=`PHYTOMAIS ${phSz}L`;px.tipo='Terceirizado';px.terceiroPedido=true;px.pedidoAtivo=true;px.semPedido=false;
+      return px;
+    }
   }
   if(rule){
     const x=v106CanonicalRow(rule);

@@ -2266,6 +2266,21 @@ const TANK_MASTER= [
     "altTank": "",
     "altKg": null,
     "note": "Terceirizado — mesma família operacional do Surfa Drop Control (Tanque 4-F)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA FERTILIZANTES",
+    "product": "PHYTOMAIS",
+    "manufacturing": "Terceirizado",
+    "rule": "Flexível",
+    "mainTank": "2-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1500,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Fertilizante CROP terceirizado (batelada padrão 2.800 kg)."
   }
 ];
 
@@ -2331,7 +2346,8 @@ const DENSITY_SEED= {
   "DORUM MATURACAO": 1.27,
   "DORUM FORCE": 1.18,
   "PEROLA ULTRA": 1.06,
-  "PEROLA GREEN": 1.1
+  "PEROLA GREEN": 1.1,
+  "PHYTOMAIS": 1.15
 };
 
 const FORMULA_DENSITY= {
@@ -2384,7 +2400,8 @@ const FORMULA_DENSITY= {
   "DORUM MATURAÇÃO": 1.27,
   "DORUM FORCE": 1.18,
   "PEROLA ULTRA": 1.06,
-  "PEROLA GREEN": 1.1
+  "PEROLA GREEN": 1.1,
+  "PHYTOMAIS": 1.15
 };
 
 const DENSITY_NOTES= {

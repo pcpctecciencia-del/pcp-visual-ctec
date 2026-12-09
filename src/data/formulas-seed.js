@@ -4780,6 +4780,59 @@ const FORMULAS= [
         "pct": 1.8
       }
     ]
+  },
+  {
+    "name": "PHYTOMAIS",
+    "status": "BASE",
+    "base": "",
+    "note": "Fertilizante CROP terceirizado (2.800 kg padrão: Água 1º 20% + Água 2º 43,193% = 63,193%).",
+    "pending": false,
+    "components": [
+      {
+        "material": "AGUA",
+        "pct": 63.193
+      },
+      {
+        "material": "ISOTIAZOLINONAS MISTURA (CONSERVE CX)",
+        "pct": 0.1
+      },
+      {
+        "material": "GOMA XANTANA MESH 200",
+        "pct": 0.4
+      },
+      {
+        "material": "UREIA 46%",
+        "pct": 9.6
+      },
+      {
+        "material": "ACIDO FOSFORICO 85%",
+        "pct": 5.0
+      },
+      {
+        "material": "CLORETO DE POTASSIO - SOL.61%",
+        "pct": 5.8
+      },
+      {
+        "material": "ACIDO BORICO - SOL. 17%",
+        "pct": 0.13
+      },
+      {
+        "material": "SULFATO COBRE PENTAHIDRATADO - SOL.25%",
+        "pct": 0.21
+      },
+      {
+        "material": "SULFATO DE MANGANES MONOHIDRATADO- SOL.31%",
+        "pct": 0.067
+      },
+      {
+        "material": "AMINOACIDO FERAMI AA20 (PROD.3)",
+        "pct": 12.0
+      },
+      {
+        "material": "HIDROXIDO DE SODIO 50% (SODA CAUSTICA)",
+        "pct": 3.5
+      }
+    ]
   }
 ];
 
@@ -5999,5 +6052,13 @@ const PROD_FORMULA= [
     "note": "Terceirizado — variação baseada em SURFA DROP CONTROL.",
     "active": true,
     "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "PHYTOMAIS",
+    "formula": "PHYTOMAIS",
+    "relation": "BASE",
+    "note": "Fertilizante CROP terceirizado (2.800 kg padrão).",
+    "active": true,
+    "line": "MAPA AGRÍCOLA FERTILIZANTES"
   }
 ];

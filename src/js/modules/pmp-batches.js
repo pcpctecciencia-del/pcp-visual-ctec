@@ -132,7 +132,7 @@ function batchCounts(b){
   return out
 }
 function batchPackaging(b){
-  let rows={};Object.entries(b.dist||{}).forEach(([item,d])=>{let x=D.find(z=>z.item===item),q=(N(d.mto)||0)+(N(d.mts)||0);if(!x||q<=0)return;let s=packagingSpec(b.produto,x.ap);if(!s||![5,20,50,200].includes(s.size))return;let k=packKey(s);if(!rows[k])rows[k]={key:k,...s,qty:0};rows[k].qty+=q});return Object.values(rows)
+  let rows={};Object.entries(b.dist||{}).forEach(([item,d])=>{let x=D.find(z=>z.item===item),q=(N(d.mto)||0)+(N(d.mts)||0);if(q<=0)return;let s=packagingSpec(b.produto,x?x.ap:item);if(!s||![5,20,50,200].includes(s.size))return;let k=packKey(s);if(!rows[k])rows[k]={key:k,...s,qty:0};rows[k].qty+=q});return Object.values(rows)
 }
 function productIsThird(product){
   let xs=D.filter(x=>norm(x.produto)===norm(product));if(xs.some(isThird))return true;let t=tankMaster(product);return norm(t?.manufacturing||'')==='TERCEIRIZADO'

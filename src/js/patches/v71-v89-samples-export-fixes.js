@@ -247,14 +247,17 @@ productSkus=function(prod){
   }
   if(norm(prod)==='TABLETE CLOR'||norm(prod)==='TABLET CLOR')return main;
 
-  // V127: Para QUALQUER produto terceirizado (ou produto sem apresentacao principal),
-  // liberar todas as litragens padrao (1L, 5L, 20L, 50L, 200L) para lancamento antes mesmo do pedido entrar no CIGAM
-  if(isThirdProd || !main.length){
+  // V127/V128: Para QUALQUER produto terceirizado, exportacao (EXPORTACAO / PY / BOL), sob demanda (0/0)
+  // ou sem apresentacao principal, liberar todas as litragens padrao para lancamento antes mesmo do pedido entrar no CIGAM
+  const pNorm=norm(prod||'');
+  const isExportProd=/EXPORTA|\(BOL\)|\bBOL\b|\bPY\b/.test(pNorm);
+  const isDemandProd=all.some(x=>x.sobDemanda===true||(Number(x.ref||0)===0&&Number(x.att||0)===0));
+  if(isThirdProd || isExportProd || isDemandProd || !main.length){
     const pm=(typeof packMaster==='function')?packMaster(prod):null;
     const tm=(typeof tankMaster==='function')?tankMaster(prod):null;
     const prodLine=(main[0]?.linha||all[0]?.linha||pm?.line||tm?.line||'ANVISA');
-    const useKg=main.some(x=>apInfo(x.ap||x.item||'').kind==='KG');
-    const defaultSizes=['1','5','20','50','200'];
+    const useKg=main.some(x=>apInfo(x.ap||x.item||'').kind==='KG')||/TEC OXI|REMOBAC/.test(pNorm);
+    const defaultSizes=useKg?['5','20','50','200']:['1','5','20','50','200'];
     const hasSize=(sz)=>main.some(x=>{
       const info=apInfo(x.ap||x.item||'');
       const v=info.kind==='KG'?info.kg:(info.kind==='L'?info.liters:null);

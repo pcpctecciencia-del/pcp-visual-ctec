@@ -195,6 +195,8 @@
         if (typeof renderBatches === 'function') renderBatches();
       } else if (tabId === 'semanal') {
         if (typeof renderWeekly === 'function') renderWeekly();
+      } else if (tabId === 'logistica') {
+        if (typeof renderLogistics === 'function') renderLogistics();
       } else if (tabId === 'qualidade') {
         if (typeof renderQuality === 'function') renderQuality();
       } else if (tabId === 'bombonas') {
@@ -219,7 +221,7 @@
 
   function renderActiveTabOnly() {
     const activeId = document.querySelector('.panel.active')?.id || 'dashboard';
-    const allTabs = ['dashboard', 'estoque', 'pendencias', 'importacoes', 'mps', 'semanal', 'qualidade', 'bombonas', 'producao', 'analise_sku', 'engenharia', 'materiais', 'parametros_mp', 'mrp'];
+    const allTabs = ['dashboard', 'estoque', 'pendencias', 'importacoes', 'mps', 'semanal', 'logistica', 'qualidade', 'bombonas', 'producao', 'analise_sku', 'engenharia', 'materiais', 'parametros_mp', 'mrp'];
     allTabs.forEach(t => {
       if (t !== activeId) dirtyTabs.add(t);
     });

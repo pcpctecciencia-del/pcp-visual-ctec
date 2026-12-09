@@ -13,7 +13,7 @@
 
   <!-- Folhas de Estilo Modulares -->
   <link rel="stylesheet" href="src/styles/main.css?v=124">
-  <link rel="stylesheet" href="src/styles/patches.css?v=126">
+  <link rel="stylesheet" href="src/styles/patches.css?v=131">
 </head>
 <body class="auth-locked">
   <!-- Tela de Login Corporativa C-TEC (Exigida a cada acesso) -->
@@ -79,7 +79,7 @@
     </div>
     <div class="nav">
 <button class=active data-p=dashboard>Dashboard</button><button data-p=estoque>Estoque</button><button data-p=pendencias>Pendências</button><button data-p=importacoes>Importações CIGAM</button>
-<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=qualidade>Análises Qualidade</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=analise_sku>Produção por SKU</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
+<button data-p=mps>PMP</button><button data-p=semanal>Programação Semanal</button><button data-p=logistica>Logística</button><button data-p=qualidade>Análises Qualidade</button><button data-p=bombonas>Pedidos de Bombonas</button><button data-p=producao>Dashboard Produção</button><button data-p=analise_sku>Produção por SKU</button><button data-p=engenharia>Engenharia</button><button data-p=materiais>Matérias-primas</button><button data-p=parametros_mp>Parâmetros MP</button><button data-p=mrp>MRP / Compras</button></div></aside>
 <main><div class=top><div><h1>PCP Visual</h1><span class=muted>Grupo C-TEC • PCP, programação semanal, MRP, compras e engenharia • V106 Unificado</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button id=topBackup class=secondary>Backup JSON</button><label class="filelabel secondary" style="margin:0;cursor:pointer">Restaurar Backup<input type=file id=topRestore accept=".json,application/json"></label><span id=clock></span></div></div><div class=wrap>
 
 <section id=dashboard class="panel active"><div class=hero><div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><h2>Visão Geral de Estoques</h2><p>Painel interativo de saldos, cobertura e prioridades de reposição. Clique em qualquer cartão, faixa ou linha de produto para filtrar ou abrir a ficha detalhada.</p></div><div id="dashActiveFilterChip" class="dash-active-filter-chip" style="display:none"></div></div></div>
@@ -1189,6 +1189,122 @@
   </div>
 </section>
 
+<section id=logistica class=panel>
+  <div class="hero log-hero">
+    <div class="imp-hero-top">
+      <div>
+        <h2>Logística &amp; Alinhamento PCP × Expedição</h2>
+        <p>Todos os SKUs agrupados por <b>Cliente / Pedido</b> diretamente do relatório PDF do CIGAM. Defina o <b>Dia de Saída</b> de cada empresa para o sistema calcular automaticamente o que precisa ser produzido <b>primeiro</b> dia a dia.</p>
+      </div>
+      <div id=logHeroMeta class="imp-last-meta">Aguardando relatório CIGAM...</div>
+    </div>
+  </div>
+
+  <div class="cards log-kpi-cards">
+    <div class="card dash-kpi-card kpi-total">
+      <div class="dash-kpi-top"><small>Clientes em aberto</small><span class="dash-kpi-badge">CIGAM</span></div>
+      <b id=logKpiClients>0</b>
+      <span id=logKpiClientsSub class="dash-kpi-sub">0 SKUs em pedidos abertos</span>
+    </div>
+    <div id=logCardUnsched class="card dash-kpi-card kpi-att" style="cursor:pointer">
+      <div class="dash-kpi-top"><small>Sem data de saída</small><span class="dash-kpi-badge warn">Alinhar</span></div>
+      <b id=logKpiUnsched>0</b>
+      <span class="dash-kpi-sub">Aguardando data da Logística</span>
+    </div>
+    <div id=logCardSched class="card dash-kpi-card kpi-normal" style="cursor:pointer">
+      <div class="dash-kpi-top"><small>Saídas programadas</small><span class="dash-kpi-badge good">Agenda</span></div>
+      <b id=logKpiSched>0</b>
+      <span id=logKpiSchedSub class="dash-kpi-sub">Com dia de saída definido</span>
+    </div>
+    <div id=logCardDeficit class="card dash-kpi-card kpi-crit" style="cursor:pointer">
+      <div class="dash-kpi-top"><small>SKUs p/ produzir (saídas)</small><span class="dash-kpi-badge bad">Prioridade</span></div>
+      <b id=logKpiDeficit>0</b>
+      <span id=logKpiDeficitSub class="dash-kpi-sub">Clique para ver fila por dia</span>
+    </div>
+    <div class="card dash-kpi-card kpi-terc">
+      <div class="dash-kpi-top"><small>Volume em pedidos</small><span class="dash-kpi-badge">Unidades</span></div>
+      <b id=logKpiUnits>0</b>
+      <span class="dash-kpi-sub">Soma de todos os pedidos abertos</span>
+    </div>
+  </div>
+
+  <div class="log-top-bar">
+    <div class="qa-subtabs" style="margin:0">
+      <button type="button" class="active" data-logview="clientes">1. Pedidos por Cliente (Definir Saída)</button>
+      <button type="button" data-logview="agenda">2. Necessidade por Dia de Saída (PCP × Expedição)</button>
+      <button type="button" data-logview="skus">3. Resumo Consolidado por SKU</button>
+    </div>
+    <div class="log-import-inline">
+      <span id=logImportMsg class="muted" style="font-size:12px"></span>
+      <label class="filelabel primary bo-act-btn" style="margin:0;cursor:pointer">Importar PDF CIGAM<input id=logPdfImport type=file accept=".pdf,application/pdf"></label>
+    </div>
+  </div>
+
+  <!-- SUB-ABA 1: PEDIDOS AGRUPADOS POR CLIENTE -->
+  <div id=log_view_clientes class="log-view active">
+    <div class="bo-toolbar-card">
+      <div class="log-bucket-row">
+        <div class="v73-batch-tabs">
+          <button type="button" class="active" data-logbucket="UNSCHEDULED">Sem Data de Saída <span id=logCountUnsched class="v73-batch-counter">0</span></button>
+          <button type="button" data-logbucket="SCHEDULED">Saída Programada <span id=logCountSched class="v73-batch-counter">0</span></button>
+          <button type="button" data-logbucket="ALL">Todos os Clientes <span id=logCountAll class="v73-batch-counter">0</span></button>
+        </div>
+        <div class="log-client-filters">
+          <input id=logSearch type="search" placeholder="🔍 Buscar cliente, código, nº pedido ou SKU...">
+          <label class="bo-check-pill"><input id=logOnlyDeficit type=checkbox> Somente clientes com item p/ produzir</label>
+        </div>
+      </div>
+    </div>
+    <div id=logClientsList class="log-clients-stack"></div>
+  </div>
+
+  <!-- SUB-ABA 2: NECESSIDADE DE PRODUCAO POR DIA DE SAIDA -->
+  <div id=log_view_agenda class="log-view">
+    <div class="bo-toolbar-card">
+      <div class="bo-toolbar-actions" style="border-top:0;padding-top:0">
+        <div class="bo-actions-left">
+          <input id=logAgendaSearch type="search" class="log-inline-search" placeholder="🔍 Filtrar produto ou cliente na agenda...">
+          <label class="bo-check-pill"><input id=logAgendaOnlyNeed type=checkbox> Mostrar somente itens que faltam produzir</label>
+          <label class="bo-check-pill"><input id=logAgendaIncludeUnsched type=checkbox> Incluir pedidos sem data ao final</label>
+        </div>
+        <div class="bo-actions-right">
+          <button id=logPrintPdf type="button" class="primary bo-act-btn">Imprimir / Salvar PDF Expedição</button>
+          <button id=logExportCsv type="button" class="secondary bo-act-btn">Exportar Excel (CSV)</button>
+        </div>
+      </div>
+      <div class="qa-tip-inline">
+        <b>Como funciona a cascata de estoque:</b> o sistema desconta o <b>Estoque Físico</b> real dia a dia na ordem das saídas programadas. Se o estoque já cobre o dia 1, só dispara alerta de produção no dia em que o saldo realmente zerar — garantindo que o PCP produza primeiro o que sai antes!
+      </div>
+    </div>
+    <div id=logAgendaWrap class="log-agenda-stack"></div>
+  </div>
+
+  <!-- SUB-ABA 3: RESUMO CONSOLIDADO POR PRODUTO / SKU -->
+  <div id=log_view_skus class="log-view">
+    <div class="bo-toolbar-card">
+      <input id=logSkuSearch type="search" class="log-inline-search" style="max-width:460px" placeholder="🔍 Buscar SKU, código ou cliente comprador...">
+    </div>
+    <div class="tablewrap dash-table-wrap bo-table-wrap">
+      <table class="dash-product-table bo-main-table">
+        <thead>
+          <tr>
+            <th class="col-center">Cód.</th>
+            <th>Material / SKU</th>
+            <th class="col-center">1ª Saída</th>
+            <th class="col-center">Total Pedido</th>
+            <th class="col-center">Já Agendado</th>
+            <th class="col-center">Sem Data</th>
+            <th class="col-center">Est. Físico</th>
+            <th class="col-center">Falta Geral</th>
+            <th>Clientes Compradores</th>
+          </tr>
+        </thead>
+        <tbody id=logSkuSummaryBody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 </div></main><dialog id=batchDlg class=batch-dialog><div class=mh><button class=close id=batchClose>Fechar</button><b id=batchTitle>Nova batelada</b></div><div class=mb>
 <p class=batch-create-help><b>O peso desta batelada é sempre escolhido por você.</b> O padrão do produto/tanque é apenas uma referência visual e nunca substitui o valor informado aqui. Ex.: se hoje serão feitos 2.850 kg, informe 2.850 kg e o sistema usará exatamente esse valor.</p>
 <div class=batch-quick-grid>
@@ -1371,7 +1487,8 @@
   <script src="src/js/modules/production-dashboard.js?v=124"></script>
   <script src="src/js/modules/sku-production-analytics.js?v=124"></script>
   <script src="src/js/modules/quality-analysis.js?v=130"></script>
-  <script src="src/js/modules/stock-import-init.js?v=124"></script>
+  <script src="src/js/modules/logistics.js?v=131"></script>
+  <script src="src/js/modules/stock-import-init.js?v=131"></script>
 
   <!-- ====================================================================
        Camadas de Evolucao e Regras de Negocio Especificas (V41 a V106)
@@ -1385,6 +1502,6 @@
   <!-- ====================================================================
        Sincronizacao em Nuvem Multi-Usuario (Supabase PostgreSQL + Realtime)
        ==================================================================== -->
-  <script src="src/js/core/supabase-sync.js?v=130"></script>
+  <script src="src/js/core/supabase-sync.js?v=131"></script>
 </body>
 </html>

@@ -13,8 +13,8 @@
   const LOG_STATUSES = ['A Definir', 'Programado', 'Separando', 'Pronto p/ Carga', 'Faturado'];
   let logActiveView = 'clientes'; // 'clientes' | 'agenda' | 'skus' | 'faturados'
   let logClientBucket = 'UNSCHEDULED'; // 'UNSCHEDULED' | 'SCHEDULED' | 'ALL'
-  let logCollapsedClients = new Set();
-  let logCollapsedInvoiced = new Set();
+  let logExpandedClients = new Set();
+  let logExpandedInvoiced = new Set();
 
   function logIsInvoicedStatus(status) {
     return status === 'Faturado' || status === 'Expedido';
@@ -755,7 +755,7 @@
     wrap.innerHTML = list.map(c => {
       const sc = logGetSchedule(c.key);
       const deficitItems = c.items.filter(it => !it.isAccessory && Number(st.materials[it.matKey]?.minEst ?? 0) < 0);
-      const isCollapsed = logCollapsedClients.has(c.key);
+      const isCollapsed = !logExpandedClients.has(c.key);
       const statusCls = logIsInvoicedStatus(sc.status) ? 'done' : sc.status === 'Pronto p/ Carga' ? 'ok' : sc.shipDate ? 'sched' : 'pend';
 
       return `<div class="log-client-card status-${statusCls}">
@@ -841,8 +841,8 @@
     wrap.querySelectorAll('[data-logtoggle]').forEach(btn => {
       btn.onclick = () => {
         const k = btn.dataset.logtoggle;
-        if (logCollapsedClients.has(k)) logCollapsedClients.delete(k);
-        else logCollapsedClients.add(k);
+        if (logExpandedClients.has(k)) logExpandedClients.delete(k);
+        else logExpandedClients.add(k);
         logRenderClientsView();
       };
     });
@@ -1107,7 +1107,7 @@
     }
 
     wrap.innerHTML = entries.map(e => {
-      const isCollapsed = logCollapsedInvoiced.has(e.id);
+      const isCollapsed = !logExpandedInvoiced.has(e.id);
       const pillCls = e.kind === 'MANUAL' ? 'inv-manual' : 'inv-cigam';
       return `<div class="log-client-card status-invoiced">
         <div class="log-client-head">
@@ -1159,8 +1159,8 @@
     wrap.querySelectorAll('[data-loginvtoggle]').forEach(btn => {
       btn.onclick = () => {
         const id = btn.dataset.loginvtoggle;
-        if (logCollapsedInvoiced.has(id)) logCollapsedInvoiced.delete(id);
-        else logCollapsedInvoiced.add(id);
+        if (logExpandedInvoiced.has(id)) logExpandedInvoiced.delete(id);
+        else logExpandedInvoiced.add(id);
         logRenderInvoicedView();
       };
     });

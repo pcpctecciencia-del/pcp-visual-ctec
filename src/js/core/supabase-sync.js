@@ -736,7 +736,8 @@
         OPS?.preFortyVinculadoV115 &&
         OPS?.dorumPeracidAllSizesV116 &&
         OPS?.relatorio3011Tarde2SyncV116 &&
-        OPS?.phytomaisCadastroV127
+        OPS?.phytomaisCadastroV127 &&
+        OPS?.neutrolBolCadastroV129
       );
       try { if (typeof window.applyFormulaOverrides === 'function') window.applyFormulaOverrides(); } catch (e) {}
       try { if (typeof window.v102Run === 'function') window.v102Run(); } catch (e) {}
@@ -749,7 +750,8 @@
         OPS?.tableteClorUnificadoV108 ||
         OPS?.dorumPeracidAllSizesV116 ||
         OPS?.relatorio3011Tarde2SyncV116 ||
-        OPS?.phytomaisCadastroV127
+        OPS?.phytomaisCadastroV127 ||
+        OPS?.neutrolBolCadastroV129
       );
 
       origSave();

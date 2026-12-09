@@ -6060,5 +6060,13 @@ const PROD_FORMULA= [
     "note": "Fertilizante CROP terceirizado (2.800 kg padrão).",
     "active": true,
     "line": "MAPA AGRÍCOLA FERTILIZANTES"
+  },
+  {
+    "product": "SURFA DROP NEUTROL (BOL)",
+    "formula": "SURFA DROP NEUTROL",
+    "relation": "IGUAL",
+    "note": "Bolívia — usa a mesma fórmula do Surfa Drop Neutrol.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
   }
 ];

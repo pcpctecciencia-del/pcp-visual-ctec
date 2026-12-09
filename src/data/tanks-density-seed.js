@@ -2281,6 +2281,21 @@ const TANK_MASTER= [
     "altTank": "",
     "altKg": null,
     "note": "Fertilizante CROP terceirizado (batelada padrão 2.800 kg)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "SURFA DROP NEUTROL (BOL)",
+    "manufacturing": "Próprio",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Bolívia — mesma linha e tanque padrão do Surfa Drop Neutrol (Tanque 4-F)."
   }
 ];
 
@@ -2347,7 +2362,8 @@ const DENSITY_SEED= {
   "DORUM FORCE": 1.18,
   "PEROLA ULTRA": 1.06,
   "PEROLA GREEN": 1.1,
-  "PHYTOMAIS": 1.15
+  "PHYTOMAIS": 1.15,
+  "SURFA DROP NEUTROL (BOL)": 1.02
 };
 
 const FORMULA_DENSITY= {
@@ -2401,7 +2417,8 @@ const FORMULA_DENSITY= {
   "DORUM FORCE": 1.18,
   "PEROLA ULTRA": 1.06,
   "PEROLA GREEN": 1.1,
-  "PHYTOMAIS": 1.15
+  "PHYTOMAIS": 1.15,
+  "SURFA DROP NEUTROL (BOL)": 1.02
 };
 
 const DENSITY_NOTES= {

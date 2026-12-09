@@ -512,6 +512,32 @@ function v106MergeAliases(){
     OPS.phytomaisCadastroV127=true;
   }catch(e){console.error('V127 Phytomais init',e)}
 
+  // V129: Cadastro completo de SURFA DROP NEUTROL (BOL) com mesma formula do Surfa Drop Neutrol
+  try{
+    const NBOL_PROD='SURFA DROP NEUTROL (BOL)';
+    ['1','5','20','50','200'].forEach(ap=>{
+      const itemName=`${NBOL_PROD} ${ap}L`;
+      let row=(D||[]).find(z=>norm(z.produto)===norm(NBOL_PROD)&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(ap)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!row){
+        row={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:NBOL_PROD,ap,item:itemName,cod:'',ref:0,att:0,est:'',atual:now,pedidoAtivo:false,semPedido:false,hist:[],tipo:'Próprio',sobDemanda:true,marca:'C-TEC CROP',fabricacao:'Interna',sampleCancelled:false};
+        D.push(row);
+      }
+    });
+    if(typeof BATCH_REFS!=='undefined' && (BATCH_REFS[NBOL_PROD]===undefined||BATCH_REFS[NBOL_PROD]==='')){
+      BATCH_REFS[NBOL_PROD]=2800;
+    }
+    if(OPS){
+      OPS.formulaLinks=OPS.formulaLinks||{};
+      if(!OPS.formulaLinks[norm(NBOL_PROD)]){
+        OPS.formulaLinks[norm(NBOL_PROD)]={product:NBOL_PROD,formula:'SURFA DROP NEUTROL',relation:'IGUAL',note:'Bolívia — usa a mesma fórmula do Surfa Drop Neutrol.',active:true,line:'MAPA AGRÍCOLA ADJUVANTES',updatedAt:Date.now()};
+      }
+      OPS.density=OPS.density||{};
+      if(!OPS.density[norm(NBOL_PROD)])OPS.density[norm(NBOL_PROD)]=1.02;
+    }
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.neutrolBolCadastroV129=true;
+  }catch(e){console.error('V129 Neutrol BOL init',e)}
+
   // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
   try{
     v114UnifySamplesAndSortSectors(false);
@@ -940,6 +966,21 @@ find=function(c,n){
       if(c&&!String(px.cod||'').trim())px.cod=String(c||'').trim();
       px.linha='MAPA AGRÍCOLA FERTILIZANTES';px.produto='PHYTOMAIS';px.ap=phSz;px.item=`PHYTOMAIS ${phSz}L`;px.tipo='Terceirizado';px.terceiroPedido=true;px.pedidoAtivo=true;px.semPedido=false;
       return px;
+    }
+  }
+  // V129: Reconhecimento automatico de SURFA DROP NEUTROL (BOL) no importador CIGAM
+  if(phytoNorm.includes('NEUTROL')&&/\bBOL\b|\(BOL\)|BOLIVIA/.test(phytoNorm)&&!(/150\s*ML|\bAMOSTRA\b/i.test(String(n||'')))){
+    const nbSz=(phytoNorm.match(/\b(1|5|20|50|200)\s*L\b/)||[])[1];
+    if(nbSz){
+      const nbProd='SURFA DROP NEUTROL (BOL)';
+      let nx=(D||[]).find(z=>norm(z.produto)===norm(nbProd)&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(nbSz)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!nx){
+        nx={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:nbProd,ap:nbSz,item:`${nbProd} ${nbSz}L`,cod:String(c||'').trim(),ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Próprio',sobDemanda:true,marca:'C-TEC CROP',fabricacao:'Interna'};
+        D.push(nx);
+      }
+      if(c&&!String(nx.cod||'').trim())nx.cod=String(c||'').trim();
+      nx.linha='MAPA AGRÍCOLA ADJUVANTES';nx.produto=nbProd;nx.ap=nbSz;nx.item=`${nbProd} ${nbSz}L`;nx.pedidoAtivo=true;nx.semPedido=false;
+      return nx;
     }
   }
   if(rule){

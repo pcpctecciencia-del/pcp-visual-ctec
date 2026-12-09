@@ -742,7 +742,7 @@
   <div class="imp-hero-top">
     <div>
       <h2>Importações CIGAM</h2>
-      <p>Central de leitura do relatório <b>Relação de Pedido/Material (PDF)</b>. Atualiza estoques, pedidos terceirizados e pendências automaticamente.</p>
+      <p>Central de leitura do relatório <b>Relação de Pedido/Material (PDF)</b>. Atualiza estoques, pedidos terceirizados, pendências e a aba <b>Logística</b> automaticamente em conjunto.</p>
     </div>
     <div id=impLastMeta class="imp-last-meta">Nenhum relatório importado ainda</div>
   </div>
@@ -769,7 +769,7 @@
     <div class="imp-steps">
       <div class="imp-step"><span class="imp-step-num">1</span><div><b>Gere o PDF no CIGAM</b><small>Relatório <i>Relação de Pedido/Material</i> com posição atual.</small></div></div>
       <div class="imp-step"><span class="imp-step-num">2</span><div><b>Importe o arquivo aqui</b><small>Os códigos e saldos são conciliados automaticamente com o cadastro.</small></div></div>
-      <div class="imp-step"><span class="imp-step-num">3</span><div><b>Painel e nuvem atualizados</b><small>Dashboard, Estoque, Terceirizados e Pendências refletem a nova leitura.</small></div></div>
+      <div class="imp-step"><span class="imp-step-num">3</span><div><b>Painel, Logística e nuvem atualizados</b><small>Dashboard, Estoque, Logística (pedidos por cliente), Terceirizados e Pendências refletem a nova leitura.</small></div></div>
     </div>
   </div>
 </div>
@@ -1235,8 +1235,7 @@
       <button type="button" data-logview="skus">3. Resumo Consolidado por SKU</button>
     </div>
     <div class="log-import-inline">
-      <span id=logImportMsg class="muted" style="font-size:12px"></span>
-      <label class="filelabel primary bo-act-btn" style="margin:0;cursor:pointer">Importar PDF CIGAM<input id=logPdfImport type=file accept=".pdf,application/pdf"></label>
+      <button id=logGoImport type="button" class="secondary bo-act-btn">Atualizar PDF em Importações CIGAM</button>
     </div>
   </div>
 
@@ -1487,13 +1486,13 @@
   <script src="src/js/modules/production-dashboard.js?v=124"></script>
   <script src="src/js/modules/sku-production-analytics.js?v=124"></script>
   <script src="src/js/modules/quality-analysis.js?v=130"></script>
-  <script src="src/js/modules/logistics.js?v=131"></script>
+  <script src="src/js/modules/logistics.js?v=132"></script>
   <script src="src/js/modules/stock-import-init.js?v=131"></script>
 
   <!-- ====================================================================
        Camadas de Evolucao e Regras de Negocio Especificas (V41 a V106)
        ==================================================================== -->
-  <script src="src/js/patches/v41-v52-batches-thirdparty.js?v=124"></script>
+  <script src="src/js/patches/v41-v52-batches-thirdparty.js?v=132"></script>
   <script src="src/js/patches/v55-v69-weekly-overrides-mrp.js?v=124"></script>
   <script src="src/js/patches/v71-v89-samples-export-fixes.js?v=128"></script>
   <script src="src/js/patches/v90-mp-policy.js?v=124"></script>

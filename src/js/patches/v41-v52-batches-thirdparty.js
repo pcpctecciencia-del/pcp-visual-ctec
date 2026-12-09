@@ -2233,7 +2233,8 @@ importPDF=async function(file){
     if(demand(x)||isThird(x)||v49IsRealSample(x))x.pedidoAtivo=false
   });
 
-  let rec=parse(await linesPDF(file)),
+  let pdfLines=await linesPDF(file),
+      rec=parse(pdfLines),
       upd=0,rev=0,ign=0,marcaEnc=0,amostraEnc=0,
       dt=new Date().toLocaleString('pt-BR');
 
@@ -2305,6 +2306,13 @@ importPDF=async function(file){
     }
   });
 
+  let logStat=null;
+  try{
+    if(typeof window.syncLogisticsFromPdfLines==='function'){
+      logStat=window.syncLogisticsFromPdfLines(pdfLines,file.name,dt);
+    }
+  }catch(e){console.error('syncLogisticsFromPdfLines',e)}
+
   H.push({
     file:file.name,
     data:dt,
@@ -2321,10 +2329,12 @@ importPDF=async function(file){
   render();
   renderMPS();
   renderBatches();
+  try{if(typeof window.renderLogistics==='function')window.renderLogistics()}catch(e){console.error(e)}
 
+  const logTxt=logStat&&logStat.clients?` • Logística: ${logStat.clients} cliente(s) / ${logStat.pedidos} pedido(s)`:'';
   $('msg').textContent=
     ` Importado: ${rec.length} itens, ${upd} atualizados, ${rev} revisar, ${ign} ignorados, `+
-    `${marcaEnc} pedidos de marca terceirizada encerrados, ${amostraEnc} amostras encerradas/canceladas.`
+    `${marcaEnc} pedidos de marca terceirizada encerrados, ${amostraEnc} amostras encerradas/canceladas${logTxt}.`
 };
 
 /* Gráfico de risco com legenda clara. */

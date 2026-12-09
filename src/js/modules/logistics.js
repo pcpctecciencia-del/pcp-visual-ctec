@@ -529,8 +529,11 @@
     if (!st.clients.length) {
       wrap.innerHTML = `<div class="log-empty-card">
         <h3>Nenhum pedido de cliente carregado ainda</h3>
-        <p>Importe o relatório <b>Relação de Pedido/Material (PDF do CIGAM)</b> usando o botão <b>Importar PDF CIGAM</b> acima (ou na aba <b>Importações CIGAM</b>). O sistema agrupará automaticamente todos os SKUs de cada empresa para você definir o dia de saída.</p>
+        <p>Importe o relatório <b>Relação de Pedido/Material (PDF do CIGAM)</b> normalmente na aba <b>Importações CIGAM</b>. A leitura atualiza em conjunto o Estoque, a Dashboard e a Logística, agrupando automaticamente todos os SKUs de cada empresa para você definir o dia de saída.</p>
+        <div style="margin-top:12px"><button type="button" id="logEmptyGoImport" class="primary bo-act-btn">Ir para Importações CIGAM</button></div>
       </div>`;
+      const goBtn = $('logEmptyGoImport');
+      if (goBtn) goBtn.onclick = () => { if (typeof panel === 'function') panel('importacoes'); };
       return;
     }
 
@@ -976,21 +979,9 @@
     if ($('logExportCsv')) $('logExportCsv').onclick = logExportAgendaCsv;
     if ($('logPrintPdf')) $('logPrintPdf').onclick = logPrintAgendaPdf;
 
-    if ($('logPdfImport')) {
-      $('logPdfImport').onchange = async e => {
-        const f = e.target.files[0];
-        if (!f) return;
-        try {
-          if ($('logImportMsg')) $('logImportMsg').textContent = 'Lendo PDF do CIGAM...';
-          if (typeof window.importPDF === 'function') {
-            await window.importPDF(f);
-            if ($('logImportMsg')) $('logImportMsg').textContent = `✓ ${f.name} importado com sucesso!`;
-          }
-        } catch (err) {
-          console.error(err);
-          if ($('logImportMsg')) $('logImportMsg').textContent = 'Erro ao importar PDF: ' + err.message;
-        }
-        e.target.value = '';
+    if ($('logGoImport')) {
+      $('logGoImport').onclick = () => {
+        if (typeof panel === 'function') panel('importacoes');
       };
     }
 

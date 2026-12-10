@@ -11,7 +11,7 @@ function packagingAggregate(batches){
 }
 function renderWeekly(){
   if(!$('weeklyDays'))return;let week=$('weekSelect')?.value||OPS.week||currentIsoWeek();OPS.week=week;if($('weekSelect'))$('weekSelect').value=week;if($('boWeek')&&!$('boWeek').value)$('boWeek').value=week;
-  let dates=isoWeekDates(week),arr=weeklyBatches(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'],totalKg=arr.reduce((a,b)=>a+effectiveBatchKg(b),0),pack=packagingAggregate(arr),boxes=boxAggregate(arr),bomb=pack.reduce((a,r)=>a+r.qty,0),boxTotal=boxes.reduce((a,r)=>a+r.boxes,0),tmto=0,tmts=0,tbo=0;
+  let dates=isoWeekDates(week),arr=weeklyBatches(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'],totalKg=arr.reduce((a,b)=>a+effectiveBatchKg(b),0),pack=packagingAggregate(arr),boxes=boxAggregate(arr),bomb=pack.reduce((a,r)=>a+r.qty,0),boxTotal=boxes.reduce((a,r)=>a+r.boxes,0),tmto=0,tmts=0,tbo=0;
   let doneKg=0,prodKg=0,fillKg=0,queueKg=0,doneBatches=0;
   arr.forEach(b=>{let c=operationalSplitKg(b),kg=effectiveBatchKg(b),st=stageOfBatch(b);tmto+=c.mto;tmts+=c.mts;if(sopOfBatch(b)==='BO')tbo+=kg;if(st==='Apontamento'){doneKg+=kg;doneBatches++}else if(st==='Produção')prodKg+=kg;else if(st==='Envase')fillKg+=kg;else queueKg+=kg});
   let donePct=totalKg?doneKg/totalKg*100:0,remain=Math.max(0,totalKg-doneKg),today=new Date().toISOString().slice(0,10);
@@ -37,7 +37,7 @@ function printWeeklyShare(){document.body.classList.add('print-week-share');let 
 function renderDailyShare(week,arr,dates){
   if(!$('weekShareDay')||!$('dailyShareCard'))return;
   let sel=$('weekShareDay'),prev=sel.value,today=new Date().toISOString().slice(0,10),validPrev=dates.includes(prev);
-  sel.innerHTML=dates.map((d,i)=>{let dt=new Date(d+'T12:00:00'),nm=['Segunda','Terça','Quarta','Quinta','Sexta'][i];return `<option value="${d}">${nm} • ${dt.toLocaleDateString('pt-BR')}</option>`}).join('');
+  sel.innerHTML=dates.map((d,i)=>{let dt=new Date(d+'T12:00:00'),nm=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][i];return `<option value="${d}">${nm} • ${dt.toLocaleDateString('pt-BR')}</option>`}).join('');
   let firstWithData=dates.find(d=>arr.some(b=>b.date===d));
   sel.value=validPrev?prev:(dates.includes(today)?today:(firstWithData||dates[0]));
   let d=sel.value,bs=arr.filter(b=>b.date===d),dt=new Date(d+'T12:00:00'),dayName=dt.toLocaleDateString('pt-BR',{weekday:'long'}).toUpperCase(),dateLabel=dt.toLocaleDateString('pt-BR');

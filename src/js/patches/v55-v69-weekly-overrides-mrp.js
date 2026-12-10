@@ -25,7 +25,7 @@ renderWeekly=function(){
   if(!$('weeklyDays'))return;
   let week=$('weekSelect')?.value||OPS.week||currentIsoWeek();
   OPS.week=week;
-  let dates=isoWeekDates(week),arr=weeklyBatches(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'],today=new Date().toISOString().slice(0,10);
+  let dates=isoWeekDates(week),arr=weeklyBatches(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'],today=new Date().toISOString().slice(0,10);
   let total=arr.reduce((a,b)=>a+effectiveBatchKg(b),0),done=arr.filter(b=>stageOfBatch(b)==='Apontamento').reduce((a,b)=>a+effectiveBatchKg(b),0),prod=arr.filter(b=>stageOfBatch(b)==='Produção').reduce((a,b)=>a+effectiveBatchKg(b),0),analysis=arr.filter(b=>stageOfBatch(b)==='Análise').reduce((a,b)=>a+effectiveBatchKg(b),0),env=arr.filter(b=>stageOfBatch(b)==='Envase').reduce((a,b)=>a+effectiveBatchKg(b),0),fila=arr.filter(b=>stageOfBatch(b)==='Em Fila').reduce((a,b)=>a+effectiveBatchKg(b),0),mto=0,mts=0,bo=0;
   arr.forEach(b=>{let s=operationalSplitKg(b);mto+=s.mto;mts+=s.mts;if(sopOfBatch(b)==='BO')bo+=effectiveBatchKg(b)});
   if($('weekKg'))$('weekKg').textContent=fmtKg(total);
@@ -65,7 +65,7 @@ exportWeeklyCsv=function(){
 };
 
 function v55PrintableWeek(){
-  let week=$('weekSelect').value,arr=v41WeeklyRows(week),dates=isoWeekDates(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'];
+  let week=$('weekSelect').value,arr=v41WeeklyRows(week),dates=isoWeekDates(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
   return `<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2>${dates.map((d,i)=>{let bs=arr.filter(b=>b.date===d);return `<h3>${names[i]} • ${new Date(d+'T12:00:00').toLocaleDateString('pt-BR')}</h3><table><thead><tr><th>Produto</th><th>1L</th><th>5L</th><th>20L</th><th>50L</th><th>200L</th><th>Amostra</th><th>Kg</th><th>S&amp;OP</th><th>Etapa</th></tr></thead><tbody>${(bs.length?bs:[null]).map(b=>{if(!b)return '<tr><td colspan=10>Nenhuma produção programada.</td></tr>';let c=batchCounts(b);return `<tr><td>${escHtml(b.produto)}</td><td>${v55Qty(c,'1')}</td><td>${v55Qty(c,'5')}</td><td>${v55Qty(c,'20')}</td><td>${v55Qty(c,'50')}</td><td>${v55Qty(c,'200')}</td><td>${v55Qty(c,'150')}</td><td>${fmtKg(effectiveBatchKg(b))}</td><td>${escHtml(sopOfBatch(b))}</td><td>${escHtml(stageOfBatch(b))}</td></tr>`}).join('')}</tbody></table>`}).join('')}`;
 }
 printWeekly=function(){let w=window.open('','_blank');if(!w){alert('Permita pop-ups para imprimir.');return}w.document.write(`<html><head><title>Programação Semanal</title><style>body{font-family:Arial;padding:18px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:11px}th,td{border:1px solid #ddd;padding:5px}th{background:#eee}</style></head><body>${v55PrintableWeek()}</body></html>`);w.document.close();w.print()};
@@ -73,7 +73,7 @@ printWeekly=function(){let w=window.open('','_blank');if(!w){alert('Permita pop-
 window.v55WeekPeriod = v55WeekPeriod;
 function v55WeekPeriod(){
   let week=$('weekSelect')?.value||OPS.week||currentIsoWeek(),dates=isoWeekDates(week);
-  return `${new Date(dates[0]+'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(dates[4]+'T12:00:00').toLocaleDateString('pt-BR')}`;
+  return `${new Date(dates[0]+'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(dates[dates.length-1]+'T12:00:00').toLocaleDateString('pt-BR')}`;
 }
 window.v55EnsureExportHeader = v55EnsureExportHeader;
 function v55EnsureExportHeader(){
@@ -197,7 +197,7 @@ renderWeekly=function(){
   if(!$('weeklyDays'))return;
   const week=$('weekSelect')?.value||OPS.week||currentIsoWeek();
   OPS.week=week;
-  const dates=isoWeekDates(week), arr=weeklyBatches(week), names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'], today=new Date().toISOString().slice(0,10);
+  const dates=isoWeekDates(week), arr=weeklyBatches(week), names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'], today=new Date().toISOString().slice(0,10);
   const total=arr.reduce((a,b)=>a+effectiveBatchKg(b),0),
         done=arr.filter(b=>stageOfBatch(b)==='Apontamento').reduce((a,b)=>a+effectiveBatchKg(b),0),
         prod=arr.filter(b=>stageOfBatch(b)==='Produção').reduce((a,b)=>a+effectiveBatchKg(b),0),
@@ -244,7 +244,7 @@ exportWeeklyCsv=function(){
 };
 
 function v59PrintableWeek(){
-  const week=$('weekSelect').value,arr=v41WeeklyRows(week),dates=isoWeekDates(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'];
+  const week=$('weekSelect').value,arr=v41WeeklyRows(week),dates=isoWeekDates(week),names=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
   return `<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2>${dates.map((d,i)=>{const bs=arr.filter(b=>b.date===d);return `<h3>${names[i]} • ${new Date(d+'T12:00:00').toLocaleDateString('pt-BR')}</h3><table><thead><tr><th>Produto</th><th>1L</th><th>5L</th><th>20L</th><th>50L</th><th>200L</th><th>Amostra</th><th>Kg</th><th>S&amp;OP</th><th>Etapa</th></tr></thead><tbody>${(bs.length?bs:[null]).map(b=>{if(!b)return '<tr><td colspan=10>Nenhuma produção programada.</td></tr>';const c=batchCounts(b);return `<tr><td>${escHtml(b.produto)}</td><td>${v59Qty(c,'1')}</td><td>${v59Qty(c,'5')}</td><td>${v59Qty(c,'20')}</td><td>${v59Qty(c,'50')}</td><td>${v59Qty(c,'200')}</td><td>${v59Qty(c,'150')}</td><td>${fmtKg(effectiveBatchKg(b))}</td><td>${escHtml(sopOfBatch(b))}</td><td>${escHtml(stageOfBatch(b))}</td></tr>`}).join('')}</tbody></table>`}).join('')}`;
 }
 printWeekly=function(){
@@ -1586,15 +1586,24 @@ render();
 // ============================================================================
 (function(){
 'use strict';
-const V66_NAMES=['Seg','Ter','Qua','Qui','Sex'];
-const V66_FULL=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA'];
+const V66_NAMES=['Seg','Ter','Qua','Qui','Sex','Sáb'];
+const V66_FULL=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
 function v66EnsureStore(){OPS.weekWorkdays=OPS.weekWorkdays||{}}
 function v66WeekKey(){return document.getElementById('weekSelect')?.value||OPS.week||currentIsoWeek()}
 function v66GetDays(week){
   v66EnsureStore();
   let cfg=OPS.weekWorkdays[week];
-  if(!Array.isArray(cfg)||cfg.length!==5){cfg=[true,true,true,true,true];OPS.weekWorkdays[week]=cfg}
-  return cfg.map(v=>v!==false);
+  if(!Array.isArray(cfg)){
+    cfg=[true,true,true,true,true,false];
+    OPS.weekWorkdays[week]=cfg;
+  }else if(cfg.length===5){
+    cfg=[...cfg.map(v=>v!==false),false];
+    OPS.weekWorkdays[week]=cfg;
+  }else if(cfg.length<5){
+    cfg=[true,true,true,true,true,false];
+    OPS.weekWorkdays[week]=cfg;
+  }
+  return [cfg[0]!==false,cfg[1]!==false,cfg[2]!==false,cfg[3]!==false,cfg[4]!==false,cfg[5]===true];
 }
 function v66EnsureControl(){
   const sec=document.getElementById('semanal');if(!sec)return;
@@ -1604,14 +1613,24 @@ function v66EnsureControl(){
 }
 function v66RenderControl(){
   const box=document.getElementById('v66Workdays');if(!box)return;
-  const week=v66WeekKey(),cfg=v66GetDays(week),dates=isoWeekDates(week),count=cfg.filter(Boolean).length;
+  const week=v66WeekKey(),cfg=v66GetDays(week),dates=(typeof isoWeekDates6==='function'?isoWeekDates6(week):isoWeekDates(week)),count=cfg.filter(Boolean).length;
   const opts=cfg.map((on,i)=>{
     const dt=dates[i]?new Date(dates[i]+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'';
+    if(i===5){
+      return '<label class="v66-sat-toggle '+(on?'sat-on':'sat-off')+'" title="Marque quando houver trabalho extra no sábado desta semana"><input type="checkbox" data-v66-day="5" '+(on?'checked':'')+'>'+(on?'✓ Sáb '+dt+' (Extra)':'Trabalhar Sáb '+dt)+'</label>';
+    }
     return '<label class="'+(on?'':'off')+'"><input type="checkbox" data-v66-day="'+i+'" '+(on?'checked':'')+'>'+V66_NAMES[i]+' '+dt+'</label>';
   }).join('');
-  box.innerHTML='<div class="v66-title">Dias produtivos</div><div class="v66-options">'+opts+'</div><div class="v66-count">'+count+' dia'+(count===1?'':'s')+' produtivo'+(count===1?'':'s')+'</div><div class="v66-help">Desmarque feriados ou dias sem produção. A média da semana usa somente os dias marcados.</div>';
+  box.innerHTML='<div class="v66-title">Dias produtivos</div><div class="v66-options">'+opts+'</div><div class="v66-count">'+count+' dia'+(count===1?'':'s')+' produtivo'+(count===1?'':'s')+(cfg[5]?' • c/ Sábado':'')+'</div><div class="v66-help">Desmarque feriados ou marque <b>Trabalhar Sáb</b> quando houver produção no sábado. A média usa somente os dias marcados.</div>';
   box.querySelectorAll('input[data-v66-day]').forEach(inp=>inp.onchange=()=>{
-    const idx=Number(inp.dataset.v66Day),w=v66WeekKey(),arr=v66GetDays(w);arr[idx]=!!inp.checked;OPS.weekWorkdays[w]=arr;save();renderWeekly();
+    const idx=Number(inp.dataset.v66Day),w=v66WeekKey(),arr=v66GetDays(w);
+    arr[idx]=!!inp.checked;
+    OPS.weekWorkdays[w]=arr;
+    save();
+    renderWeekly();
+    try{if(typeof renderBatches==='function')renderBatches()}catch(e){}
+    try{if(typeof renderBombonas==='function')renderBombonas()}catch(e){}
+    try{if(typeof renderMRP==='function')renderMRP()}catch(e){}
   });
 }
 function v66ApplyAverageAndDayMarks(){
@@ -1620,22 +1639,41 @@ function v66ApplyAverageAndDayMarks(){
   const label=avg?.closest('.v41-kpi')?.querySelector('small');if(label)label.textContent='Média por dia produtivo';
   [...document.querySelectorAll('#weeklyDays .v41-day')].forEach((el,i)=>{
     const active=cfg[i]!==false;el.classList.toggle('v66-nonproductive',!active);
+    el.classList.toggle('v66-sat-day',i===5&&active);
     const first=el.querySelector('.v41-day-head b:first-child');if(!first)return;
     first.querySelector('.v66-day-badge')?.remove();
+    first.querySelector('.v66-sat-badge')?.remove();
     if(!active){const badge=document.createElement('span');badge.className='v66-day-badge';badge.textContent='FERIADO / NÃO PRODUTIVO';first.appendChild(badge)}
+    else if(i===5){const badge=document.createElement('span');badge.className='v66-sat-badge';badge.textContent='PRODUÇÃO EXTRA';first.appendChild(badge)}
   });
   v66RenderControl();
 }
 const v66RenderWeeklyPrev=renderWeekly;
 renderWeekly=function(){const r=v66RenderWeeklyPrev.apply(this,arguments);v66EnsureControl();v66ApplyAverageAndDayMarks();return r};
 
+// Se alguma batelada for salva com data de sabado, ativar automaticamente o sabado daquela semana
+if(typeof saveBatch==='function'){
+  const v66PrevSaveBatch=saveBatch;
+  saveBatch=function(){
+    const dtVal=document.getElementById('batchDate')?.value||'';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(dtVal)){
+      const dow=new Date(dtVal+'T12:00:00').getDay();
+      if(dow===6&&typeof isoWeekOfDate==='function'){
+        const wk=isoWeekOfDate(dtVal);
+        if(wk){const arr=v66GetDays(wk);if(!arr[5]){arr[5]=true;OPS.weekWorkdays[wk]=arr}}
+      }
+    }
+    return v66PrevSaveBatch.apply(this,arguments);
+  };
+}
+
 if(typeof weeklyText==='function'){
   const prevWeeklyText=weeklyText;
   weeklyText=function(){
-    const week=v66WeekKey(),cfg=v66GetDays(week),dates=isoWeekDates(week),count=cfg.filter(Boolean).length;
-    const non=cfg.map((v,i)=>!v?(V66_NAMES[i]+' '+(dates[i]?new Date(dates[i]+'T12:00:00').toLocaleDateString('pt-BR'):'')):'').filter(Boolean);
+    const week=v66WeekKey(),cfg=v66GetDays(week),dates=isoWeekDates(week),totalSlots=cfg[5]?6:5,count=cfg.slice(0,totalSlots).filter(Boolean).length;
+    const non=cfg.slice(0,totalSlots).map((v,i)=>!v?(V66_NAMES[i]+' '+(dates[i]?new Date(dates[i]+'T12:00:00').toLocaleDateString('pt-BR'):'')):'').filter(Boolean);
     const base=prevWeeklyText.apply(this,arguments),parts=base.split('\n');
-    return parts[0]+'\nDias produtivos: '+count+'/5'+(non.length?' • Não produtivo: '+non.join(', '):'')+'\n'+parts.slice(1).join('\n');
+    return parts[0]+'\nDias produtivos: '+count+'/'+totalSlots+(cfg[5]?' (com Sábado)':'')+(non.length?' • Não produtivo: '+non.join(', '):'')+'\n'+parts.slice(1).join('\n');
   };
   weeklyShareText=weeklyText;
 }
@@ -1643,9 +1681,9 @@ if(typeof weeklyText==='function'){
 if(typeof v59PrintableWeek==='function'){
   const prevPrintHtml=v59PrintableWeek;
   v59PrintableWeek=function(){
-    const week=v66WeekKey(),cfg=v66GetDays(week),dates=isoWeekDates(week),count=cfg.filter(Boolean).length;
+    const week=v66WeekKey(),cfg=v66GetDays(week),dates=isoWeekDates(week),totalSlots=cfg[5]?6:5,count=cfg.slice(0,totalSlots).filter(Boolean).length;
     let html=prevPrintHtml.apply(this,arguments);
-    html=html.replace('<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2>','<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2><p><b>Dias produtivos:</b> '+count+'/5</p>');
+    html=html.replace('<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2>','<h2>PROGRAMAÇÃO SEMANAL DE PRODUÇÃO</h2><p><b>Dias produtivos:</b> '+count+'/'+totalSlots+(cfg[5]?' (com Sábado extra)':'')+'</p>');
     dates.forEach((d,i)=>{if(cfg[i]===false){const date=new Date(d+'T12:00:00').toLocaleDateString('pt-BR');html=html.replace('<h3>'+V66_FULL[i]+' • '+date+'</h3>','<h3>'+V66_FULL[i]+' • '+date+' — FERIADO / NÃO PRODUTIVO</h3>')}});
     return html;
   };

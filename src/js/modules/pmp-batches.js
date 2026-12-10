@@ -118,10 +118,20 @@ function stageOfBatch(b){return b.stage|| (b.status==='Em produção'?'Produçã
 function currentIsoWeek(){
   let d=new Date(),x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));let y=new Date(Date.UTC(x.getUTCFullYear(),0,1)),w=Math.ceil((((x-y)/86400000)+1)/7);return`${x.getUTCFullYear()}-W${String(w).padStart(2,'0')}`
 }
-function isoWeekDates(v){
+function isoWeekOfDate(iso){
+  let m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return'';
+  let x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));let y=new Date(Date.UTC(x.getUTCFullYear(),0,1)),w=Math.ceil((((x-y)/86400000)+1)/7);return`${x.getUTCFullYear()}-W${String(w).padStart(2,'0')}`
+}
+function isoWeekDates6(v){
   let m=String(v||'').match(/^(\d{4})-W(\d{2})$/);if(!m)return[];
   let y=+m[1],w=+m[2],jan4=new Date(Date.UTC(y,0,4)),day=jan4.getUTCDay()||7,mon=new Date(jan4);mon.setUTCDate(jan4.getUTCDate()-day+1+(w-1)*7);
-  return Array.from({length:5},(_,i)=>{let d=new Date(mon);d.setUTCDate(mon.getUTCDate()+i);return d.toISOString().slice(0,10)})
+  return Array.from({length:6},(_,i)=>{let d=new Date(mon);d.setUTCDate(mon.getUTCDate()+i);return d.toISOString().slice(0,10)})
+}
+function isoWeekDates(v){
+  let all6=isoWeekDates6(v);if(!all6.length)return[];
+  let cfg=(typeof OPS!=='undefined'&&OPS&&OPS.weekWorkdays)?OPS.weekWorkdays[v]:null;
+  let satOn=Array.isArray(cfg)&&cfg.length>=6&&cfg[5]===true;
+  return satOn?all6:all6.slice(0,5);
 }
 function batchCounts(b){
   let out={'1':0,'5':0,'20':0,'50':0,'200':0,'150':0,other:[]};

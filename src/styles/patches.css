@@ -217,6 +217,12 @@
 #weeklyDays .v41-day.v66-nonproductive{border-style:dashed;background:#fafafa}
 #weeklyDays .v41-day.v66-nonproductive .v41-day-head{background:#e5e7eb!important;color:#6b7280}
 #weeklyDays .v66-day-badge{display:inline-flex;margin-left:8px;padding:2px 6px;border-radius:999px;background:#fff;color:#9b1c1c;border:1px solid #efb1b1;font-size:9px;font-weight:900;vertical-align:middle}
+#weeklyDays .v66-sat-badge{display:inline-flex;margin-left:8px;padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;font-size:9px;font-weight:900;vertical-align:middle}
+#v66Workdays label.v66-sat-toggle.sat-off{background:#f8fafc;color:#475569;border:1px dashed #94a3b8;text-decoration:none}
+#v66Workdays label.v66-sat-toggle.sat-on{background:#eff6ff;color:#1d4ed8;border:1px solid #3b82f6;font-weight:800}
+#v66Workdays label.v66-sat-toggle input{accent-color:#2563eb}
+#weeklyDays .v41-day.v66-sat-day{border-color:#93c5fd}
+#weeklyDays .v41-day.v66-sat-day .v41-day-head{background:#eff6ff!important;color:#1e3a8a}
 #semanal.v55-exporting #v66Workdays .v66-options,#semanal.v55-exporting #v66Workdays .v66-help{display:none!important}
 #semanal.v55-exporting #v66Workdays{padding:6px 9px!important;margin:5px 0 7px!important}
 @media(max-width:850px){#v66Workdays{align-items:flex-start}.v66-options{width:100%}}

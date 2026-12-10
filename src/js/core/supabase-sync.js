@@ -498,7 +498,7 @@
     const remInv = Array.isArray(rem.invoiced) ? rem.invoiced : [];
     if (useLocalBase && !localImportedPdf && locInv.length < remInv.length) {
       // Usuario removeu manualmente um item do historico local
-      out.invoiced = locInv.slice(0, 150);
+      out.invoiced = locInv.slice(0, 500);
     } else {
       const byId = new Map();
       [...locInv, ...remInv].forEach(rec => {
@@ -508,7 +508,7 @@
       });
       out.invoiced = [...byId.values()]
         .sort((a, b) => (Number(b.invoicedTs || 0) - Number(a.invoicedTs || 0)))
-        .slice(0, 150);
+        .slice(0, 500);
     }
 
     return out;

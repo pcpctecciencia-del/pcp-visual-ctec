@@ -11,10 +11,12 @@
   'use strict';
 
   const LOG_STATUSES = ['A Definir', 'Programado', 'Separando', 'Pronto p/ Carga', 'Faturado'];
-  let logActiveView = 'clientes'; // 'clientes' | 'agenda' | 'skus' | 'faturados'
+  let logActiveView = 'clientes'; // 'clientes' | 'semanal' | 'agenda' | 'skus' | 'faturados'
   let logClientBucket = 'UNSCHEDULED'; // 'UNSCHEDULED' | 'SCHEDULED' | 'ALL'
   let logExpandedClients = new Set();
   let logExpandedInvoiced = new Set();
+  let logExpandedWeekLoads = new Set();
+  let logSelectedWeek = '';
 
   function logIsInvoicedStatus(status) {
     return status === 'Faturado' || status === 'Expedido';
@@ -67,6 +69,60 @@
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  function logBrDateToIso(str) {
+    const m = String(str || '').match(/(\d{2})\/(\d{2})\/(\d{2,4})/);
+    if (!m) return '';
+    const yr = m[3].length === 2 ? ('20' + m[3]) : m[3];
+    return `${yr}-${m[2]}-${m[1]}`;
+  }
+
+  function logIsoWeekFromDate(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}/.test(isoDate)) return '';
+    const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    dt.setUTCDate(dt.getUTCDate() + 4 - (dt.getUTCDay() || 7));
+    const yrStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((dt - yrStart) / 86400000) + 1) / 7);
+    return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function logCurrentIsoWeek() {
+    return logIsoWeekFromDate(logTodayIso(0));
+  }
+
+  function logWeekDates(isoWeek, count = 6) {
+    const m = String(isoWeek || '').match(/^(\d{4})-W(\d{2})$/);
+    if (!m) return [];
+    const y = Number(m[1]);
+    const w = Number(m[2]);
+    const jan4 = new Date(Date.UTC(y, 0, 4));
+    const day = jan4.getUTCDay() || 7;
+    const mon = new Date(jan4);
+    mon.setUTCDate(jan4.getUTCDate() - day + 1 + (w - 1) * 7);
+    return Array.from({ length: count }, (_, i) => {
+      const dt = new Date(mon);
+      dt.setUTCDate(mon.getUTCDate() + i);
+      return dt.toISOString().slice(0, 10);
+    });
+  }
+
+  function logShiftIsoWeek(isoWeek, deltaWeeks) {
+    const dates = logWeekDates(isoWeek || logCurrentIsoWeek(), 1);
+    if (!dates.length) return logCurrentIsoWeek();
+    const [y, m, d] = dates[0].split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    dt.setUTCDate(dt.getUTCDate() + (deltaWeeks * 7));
+    return logIsoWeekFromDate(dt.toISOString().slice(0, 10));
+  }
+
+  function logFormatWeekRange(isoWeek) {
+    const dates = logWeekDates(isoWeek, 6);
+    if (!dates.length) return isoWeek || '';
+    const m = String(isoWeek).match(/^(\d{4})-W(\d{2})$/);
+    const wkLabel = m ? `Semana ${Number(m[2])}/${m[1]}` : isoWeek;
+    return `${wkLabel} • ${logFmtDateBR(dates[0]).slice(0, 5)} a ${logFmtDateBR(dates[5]).slice(0, 5)}`;
   }
 
   function logParseBrNum(str) {
@@ -290,6 +346,7 @@
             shipDate: prevSc?.shipDate || '',
             note: prevSc?.note || '',
             invoicedAt: prevSc?.invoicedAt || nowLabel,
+            invoicedDateIso: prevSc?.invoicedDateIso || logTodayIso(0),
             invoicedTs: nowTs,
             invoicedBy: wasManualInv ? 'Manual → Confirmado CIGAM' : 'Automático (CIGAM)',
             sourceFile: fileName || '',
@@ -339,6 +396,7 @@
             shipDate: prevSc?.shipDate || '',
             note: prevSc?.note || '',
             invoicedAt: nowLabel,
+            invoicedDateIso: logTodayIso(0),
             invoicedTs: nowTs,
             invoicedBy: 'Automático (CIGAM • Parcial)',
             sourceFile: fileName || '',
@@ -362,9 +420,9 @@
         }
       });
 
-      // Manter historico enxuto com os ultimos 150 faturamentos
-      if (st.invoiced.length > 150) {
-        st.invoiced = st.invoiced.slice(0, 150);
+      // Manter historico de ate 500 faturamentos (varios meses de programacao semanal preservados)
+      if (st.invoiced.length > 500) {
+        st.invoiced = st.invoiced.slice(0, 500);
       }
     }
 
@@ -388,7 +446,7 @@
     const st = logEnsureState();
     const rec = st.schedules[clientKey];
     if (!rec || typeof rec !== 'object') {
-      return { shipDate: '', status: 'A Definir', note: '', invoicedAt: '', invoicedPedidos: [] };
+      return { shipDate: '', status: 'A Definir', note: '', invoicedAt: '', invoicedDateIso: '', invoicedPedidos: [] };
     }
     const rawStatus = String(rec.status || (rec.shipDate ? 'Programado' : 'A Definir'));
     return {
@@ -396,6 +454,7 @@
       status: rawStatus === 'Expedido' ? 'Faturado' : rawStatus,
       note: String(rec.note || ''),
       invoicedAt: String(rec.invoicedAt || ''),
+      invoicedDateIso: String(rec.invoicedDateIso || ''),
       invoicedPedidos: Array.isArray(rec.invoicedPedidos) ? rec.invoicedPedidos : []
     };
   }
@@ -413,9 +472,11 @@
         const cli = st.clients.find(c => c.key === clientKey);
         next.status = 'Faturado';
         next.invoicedAt = next.invoicedAt || new Date().toLocaleString('pt-BR');
+        next.invoicedDateIso = next.invoicedDateIso || logTodayIso(0);
         next.invoicedPedidos = cli ? (cli.pedidos || []).slice() : (next.invoicedPedidos || []);
       } else {
         next.invoicedAt = '';
+        next.invoicedDateIso = '';
         next.invoicedPedidos = [];
       }
     }
@@ -661,6 +722,11 @@
     if ($('logCountSched')) $('logCountSched').textContent = scheduledCount;
     if ($('logCountAll')) $('logCountAll').textContent = openClientsCount;
     if ($('logCountInvoiced')) $('logCountInvoiced').textContent = totalInvoicedCount;
+    if ($('logCountWeek')) {
+      const wk = logSelectedWeek || logCurrentIsoWeek();
+      const wkCount = logCollectAllScheduledHistory().filter(e => e.isoWeek === wk).length;
+      $('logCountWeek').textContent = wkCount;
+    }
 
     if ($('logHeroMeta')) {
       if (st.sourceFile) {
@@ -1204,6 +1270,435 @@
     downloadTextFile(`Logistica_Pedidos_Faturados_${logTodayIso(0)}.csv`, '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
   }
 
+  // Coletor unificado do historico semanal de cargas (Abertas agendadas + Faturadas manuais + Faturadas CIGAM)
+  function logCollectAllScheduledHistory() {
+    const st = logEnsureState();
+    const list = [];
+
+    const calcLoadKg = (items) => (items || []).reduce((sum, it) => {
+      const mat = st.materials[it.matKey] || it;
+      return sum + logEstimateItemKg(mat, Number(it.qty) || 0);
+    }, 0);
+
+    // 1) Clientes atualmente presentes no PDF CIGAM (com data definida OU ja marcados como Faturados)
+    st.clients.forEach(c => {
+      const sc = logGetSchedule(c.key);
+      const isInv = logIsInvoicedStatus(sc.status);
+      const effDate = sc.shipDate || (isInv ? (sc.invoicedDateIso || logBrDateToIso(sc.invoicedAt) || logTodayIso(0)) : '');
+      if (!effDate) return;
+      const isoWeek = logIsoWeekFromDate(effDate);
+      if (!isoWeek) return;
+      const deficitCount = isInv
+        ? 0
+        : (c.items || []).filter(it => !it.isAccessory && Number(st.materials[it.matKey]?.minEst ?? 0) < 0).length;
+      list.push({
+        id: (isInv ? 'wk_man|' : 'wk_open|') + c.key,
+        kind: isInv ? 'MANUAL_INVOICED' : 'OPEN',
+        isInvoiced: isInv,
+        clientKey: c.key,
+        clientCode: c.clientCode || '',
+        clientName: c.clientName || '',
+        pedidos: Array.isArray(c.pedidos) ? c.pedidos : [],
+        items: Array.isArray(c.items) ? c.items : [],
+        totalUnits: Number(c.totalUnits) || 0,
+        loadKg: calcLoadKg(c.items),
+        shipDate: sc.shipDate || '',
+        effectiveDate: effDate,
+        hasOriginalShipDate: Boolean(sc.shipDate),
+        isoWeek,
+        status: sc.status || 'Programado',
+        note: sc.note || '',
+        invoicedAt: sc.invoicedAt || '',
+        invoicedBy: isInv ? 'Faturado (Manual)' : '',
+        deficitCount
+      });
+    });
+
+    // 2) Historico permanente de cargas ja baixadas automaticamente pelo CIGAM
+    (st.invoiced || []).forEach(rec => {
+      const effDate = rec.shipDate || rec.invoicedDateIso || logBrDateToIso(rec.invoicedAt);
+      if (!effDate) return;
+      const isoWeek = logIsoWeekFromDate(effDate);
+      if (!isoWeek) return;
+      list.push({
+        id: 'wk_cigam|' + (rec.id || `${rec.clientKey}|${effDate}|${(rec.pedidos || []).join(',')}`),
+        kind: 'CIGAM_INVOICED',
+        isInvoiced: true,
+        clientKey: rec.clientKey || '',
+        clientCode: rec.clientCode || '',
+        clientName: rec.clientName || '',
+        pedidos: Array.isArray(rec.pedidos) ? rec.pedidos : [],
+        items: Array.isArray(rec.items) ? rec.items : [],
+        totalUnits: Number(rec.totalUnits) || 0,
+        loadKg: calcLoadKg(rec.items),
+        shipDate: rec.shipDate || '',
+        effectiveDate: effDate,
+        hasOriginalShipDate: Boolean(rec.shipDate),
+        isoWeek,
+        status: 'Faturado',
+        note: rec.note || '',
+        invoicedAt: rec.invoicedAt || '',
+        invoicedBy: rec.invoicedBy || 'Automático (CIGAM)',
+        deficitCount: 0
+      });
+    });
+
+    return list;
+  }
+
+  function logGetActiveWeek() {
+    if (!logSelectedWeek || !/^\d{4}-W\d{2}$/.test(logSelectedWeek)) {
+      logSelectedWeek = logCurrentIsoWeek();
+    }
+    return logSelectedWeek;
+  }
+
+  function logRenderWeeklyScheduleView() {
+    const wrap = $('logWeekDaysWrap');
+    if (!wrap) return;
+    const wk = logGetActiveWeek();
+    if ($('logWeekSelect') && $('logWeekSelect').value !== wk) {
+      $('logWeekSelect').value = wk;
+    }
+    if ($('logWeekRangeLabel')) {
+      $('logWeekRangeLabel').textContent = logFormatWeekRange(wk);
+    }
+
+    const allLoads = logCollectAllScheduledHistory();
+
+    // Pills rapidos de todas as semanas com cargas (para voltar ou avancar em 1 clique)
+    const weekCounts = new Map();
+    const curWk = logCurrentIsoWeek();
+    weekCounts.set(curWk, 0);
+    weekCounts.set(wk, 0);
+    allLoads.forEach(e => {
+      weekCounts.set(e.isoWeek, (weekCounts.get(e.isoWeek) || 0) + 1);
+    });
+    const sortedWeeks = [...weekCounts.keys()].sort();
+    const pillsEl = $('logWeekQuickPills');
+    if (pillsEl) {
+      pillsEl.innerHTML = sortedWeeks.map(w => {
+        const cnt = weekCounts.get(w) || 0;
+        const m = w.match(/^(\d{4})-W(\d{2})$/);
+        const shortLbl = m ? `Sem ${Number(m[2])}` : w;
+        const isCur = w === curWk ? ' • Atual' : '';
+        return `<button type="button" class="log-week-pill-btn ${w === wk ? 'active' : ''}" data-logwkjump="${escHtml(w)}">${escHtml(shortLbl)}${isCur} (${cnt})</button>`;
+      }).join('');
+      pillsEl.querySelectorAll('[data-logwkjump]').forEach(btn => {
+        btn.onclick = () => {
+          logSelectedWeek = btn.dataset.logwkjump;
+          renderLogistics();
+        };
+      });
+    }
+
+    const q = norm($('logWeekSearch')?.value || '');
+    const statusMode = $('logWeekStatusFilter')?.value || 'ALL';
+    const sortByRoute = Boolean($('logWeekGroupRoute')?.checked);
+
+    const weekAll = allLoads.filter(e => e.isoWeek === wk);
+    const weekFiltered = weekAll.filter(e => {
+      if (statusMode === 'OPEN' && e.isInvoiced) return false;
+      if (statusMode === 'INVOICED' && !e.isInvoiced) return false;
+      if (q) {
+        const hay = norm([
+          e.clientCode,
+          e.clientName,
+          e.note,
+          e.pedidos.join(' '),
+          e.status,
+          e.invoicedBy,
+          logFmtDateBR(e.effectiveDate),
+          e.items.map(it => `${it.cod || ''} ${it.nome || ''}`).join(' ')
+        ].join(' '));
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    // Resumo estatistico da semana selecionada
+    const openCount = weekAll.filter(e => !e.isInvoiced).length;
+    const invCount = weekAll.filter(e => e.isInvoiced).length;
+    const totalUnits = weekAll.reduce((s, e) => s + (Number(e.totalUnits) || 0), 0);
+    const totalKg = weekAll.reduce((s, e) => s + (Number(e.loadKg) || 0), 0);
+    const pctDone = weekAll.length ? Math.round((invCount / weekAll.length) * 100) : 0;
+
+    if ($('logWeekSummaryStrip')) {
+      $('logWeekSummaryStrip').innerHTML = `
+        <div class="log-week-stat"><small>Cargas na Semana</small><b>${weekAll.length}</b></div>
+        <div class="log-week-stat warn"><small>Em Aberto / Programadas</small><b>${openCount}</b></div>
+        <div class="log-week-stat good"><small>Já Faturadas (${pctDone}%)</small><b>${invCount}</b></div>
+        <div class="log-week-stat"><small>Volume Total</small><b>${logFmtQty(totalUnits)} un.</b></div>
+        <div class="log-week-stat"><small>Peso Estimado</small><b>~${Math.round(totalKg).toLocaleString('pt-BR')} kg</b></div>
+      `;
+    }
+
+    // Montar dias da semana (Segunda a Sabado + Domingo se houver carga)
+    const dates7 = logWeekDates(wk, 7);
+    const sundayDate = dates7[6];
+    const hasSunday = weekFiltered.some(e => e.effectiveDate === sundayDate);
+    const displayDates = hasSunday ? dates7 : dates7.slice(0, 6);
+    const todayIso = logTodayIso(0);
+    const tomorrowIso = logTodayIso(1);
+
+    wrap.innerHTML = displayDates.map(isoDate => {
+      let dayLoads = weekFiltered.filter(e => e.effectiveDate === isoDate);
+      if (sortByRoute) {
+        dayLoads.sort((a, b) => {
+          const ra = norm(a.note || 'zzzz');
+          const rb = norm(b.note || 'zzzz');
+          if (ra !== rb) return ra.localeCompare(rb, 'pt-BR');
+          if (a.isInvoiced !== b.isInvoiced) return a.isInvoiced ? 1 : -1;
+          return a.clientName.localeCompare(b.clientName, 'pt-BR');
+        });
+      } else {
+        dayLoads.sort((a, b) => {
+          if (a.isInvoiced !== b.isInvoiced) return a.isInvoiced ? 1 : -1;
+          return a.clientName.localeCompare(b.clientName, 'pt-BR');
+        });
+      }
+
+      const dayOpen = dayLoads.filter(x => !x.isInvoiced).length;
+      const dayInv = dayLoads.filter(x => x.isInvoiced).length;
+      const dayUnits = dayLoads.reduce((s, x) => s + (Number(x.totalUnits) || 0), 0);
+      const dayKg = dayLoads.reduce((s, x) => s + (Number(x.loadKg) || 0), 0);
+      const isToday = isoDate === todayIso;
+      const isEmpty = dayLoads.length === 0;
+      const allDone = !isEmpty && dayOpen === 0;
+
+      const cardsHtml = isEmpty
+        ? '<div class="log-wday-empty-msg">Nenhuma carga programada para este dia.</div>'
+        : `<div class="log-wday-body">${dayLoads.map(e => {
+            const isCollapsed = !logExpandedWeekLoads.has(e.id);
+            const cardCls = e.isInvoiced ? 'status-invoiced' : (e.status === 'Pronto p/ Carga' ? 'status-ok' : 'status-sched');
+            const badgeHtml = e.kind === 'CIGAM_INVOICED'
+              ? `<span class="log-alert-pill inv-cigam">✓ ${escHtml(e.invoicedBy)}</span>`
+              : e.kind === 'MANUAL_INVOICED'
+                ? '<span class="log-alert-pill inv-manual">✓ Faturado (Manual)</span>'
+                : (e.deficitCount > 0
+                  ? `<span class="log-alert-pill bad">⚠ ${e.deficitCount} item(ns) saldo negativo</span>`
+                  : '<span class="log-alert-pill ok">✓ Estoque cobre</span>');
+
+            const controlsHtml = e.kind === 'OPEN'
+              ? `<div class="log-client-controls">
+                  <label class="log-ctrl-field">
+                    <small>Dia de Saída</small>
+                    <div class="log-date-group">
+                      <input type="date" class="log-wk-date" data-logkey="${escHtml(e.clientKey)}" value="${escHtml(e.shipDate)}">
+                      <button type="button" class="log-mini-day" data-logwkqdate="${escHtml(e.clientKey)}" data-qdate="${todayIso}">Hoje</button>
+                      <button type="button" class="log-mini-day" data-logwkqdate="${escHtml(e.clientKey)}" data-qdate="${tomorrowIso}">Amanhã</button>
+                    </div>
+                  </label>
+                  <label class="log-ctrl-field">
+                    <small>Status</small>
+                    <select class="log-wk-status" data-logkey="${escHtml(e.clientKey)}">
+                      ${LOG_STATUSES.map(s => `<option value="${escHtml(s)}" ${e.status === s ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}
+                    </select>
+                  </label>
+                  <label class="log-ctrl-field log-note-field">
+                    <small>Transportadora / Rota</small>
+                    <input type="text" class="log-wk-note" data-logkey="${escHtml(e.clientKey)}" value="${escHtml(e.note)}" placeholder="Ex.: Aldori, rota 04...">
+                  </label>
+                  <button type="button" class="log-inv-btn" data-logwkinv="${escHtml(e.clientKey)}" title="Marcar como faturado (permanece neste histórico semanal)">✓ Faturado</button>
+                </div>`
+              : `<div class="log-client-controls">
+                  ${e.invoicedAt ? `<span class="muted" style="font-size:12px">Baixado em <b>${escHtml(e.invoicedAt)}</b></span>` : ''}
+                  ${e.kind === 'MANUAL_INVOICED'
+                    ? `<button type="button" class="log-reopen-btn" data-logwkreopen="${escHtml(e.clientKey)}">↩ Reabrir</button>`
+                    : ''}
+                </div>`;
+
+            return `<div class="log-client-card ${cardCls}">
+              <div class="log-client-head">
+                <div class="log-client-title">
+                  <div class="log-client-name-row">
+                    <button type="button" class="log-collapse-btn" data-logwktoggle="${escHtml(e.id)}" title="Recolher / expandir itens">${isCollapsed ? '▸' : '▾'}</button>
+                    ${e.clientCode ? `<span class="log-code-tag">${escHtml(e.clientCode)}</span>` : ''}
+                    <b>${escHtml(e.clientName)}</b>
+                    ${e.note ? `<span class="log-route-pill">🚛 ${escHtml(e.note)}</span>` : ''}
+                    ${badgeHtml}
+                    ${!e.hasOriginalShipDate && e.isInvoiced ? '<span class="log-ped-mini" title="Faturado sem data de saída previamente definida">Faturado nesta data</span>' : ''}
+                  </div>
+                  <div class="log-client-meta">
+                    <span>Pedidos: ${e.pedidos.map(p => `<b class="log-ped-chip">#${escHtml(p)}</b>`).join(' ') || '<span class="muted">—</span>'}</span>
+                    <span>• <b>${e.items.length}</b> SKU(s)</span>
+                    <span>• <b>${logFmtQty(e.totalUnits)}</b> un.</span>
+                    ${e.loadKg > 0 ? `<span>• ~<b>${Math.round(e.loadKg).toLocaleString('pt-BR')} kg</b></span>` : ''}
+                  </div>
+                </div>
+                ${controlsHtml}
+              </div>
+              <div class="log-client-body ${isCollapsed ? 'collapsed' : ''}">
+                <table class="log-sku-table">
+                  <thead>
+                    <tr>
+                      <th class="col-center">Cód.</th>
+                      <th>Material / SKU</th>
+                      <th class="col-center">Pedido(s)</th>
+                      <th class="col-center">Quantidade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${e.items.length ? e.items.map(it => `<tr>
+                      <td class="col-center"><span class="muted">${escHtml(it.cod || '')}</span></td>
+                      <td><b>${escHtml(it.nome || '')}</b></td>
+                      <td class="col-center">${(it.pedidos || []).map(p => `<span class="log-ped-mini">#${escHtml(p)}</span>`).join(' ')}</td>
+                      <td class="col-center"><b class="log-qty-strong">${logFmtQty(it.qty)}</b></td>
+                    </tr>`).join('') : '<tr><td colspan="4" class="empty-table-msg">Sem detalhamento de itens.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+
+      return `<div class="log-wday-section ${isEmpty ? 'empty' : ''} ${isToday ? 'today' : ''} ${allDone ? 'all-done' : ''}">
+        <div class="log-wday-head">
+          <div class="log-wday-head-left">
+            <h3>${escHtml(logWeekdayLabel(isoDate))} • ${logFmtDateBR(isoDate)}</h3>
+            ${isToday ? '<span class="log-wday-today-tag">HOJE</span>' : ''}
+          </div>
+          <div class="log-day-kpis">
+            ${isEmpty
+              ? '<span>0 cargas</span>'
+              : `<span><b>${dayLoads.length}</b> carga(s)</span>
+                 ${dayOpen > 0 ? `<span class="log-status-tag ready">${dayOpen} aberta(s)</span>` : ''}
+                 ${dayInv > 0 ? `<span class="log-day-ok">✓ ${dayInv} faturada(s)</span>` : ''}
+                 <span><b>${logFmtQty(dayUnits)}</b> un.</span>
+                 ${dayKg > 0 ? `<span>~<b>${Math.round(dayKg).toLocaleString('pt-BR')} kg</b></span>` : ''}`}
+          </div>
+        </div>
+        ${cardsHtml}
+      </div>`;
+    }).join('');
+
+    wrap.querySelectorAll('[data-logwktoggle]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.logwktoggle;
+        if (logExpandedWeekLoads.has(id)) logExpandedWeekLoads.delete(id);
+        else logExpandedWeekLoads.add(id);
+        logRenderWeeklyScheduleView();
+      };
+    });
+    wrap.querySelectorAll('.log-wk-date').forEach(inp => {
+      inp.onchange = () => logUpdateSchedule(inp.dataset.logkey, { shipDate: inp.value });
+    });
+    wrap.querySelectorAll('[data-logwkqdate]').forEach(btn => {
+      btn.onclick = () => logUpdateSchedule(btn.dataset.logwkqdate, { shipDate: btn.dataset.qdate });
+    });
+    wrap.querySelectorAll('.log-wk-status').forEach(sel => {
+      sel.onchange = () => logUpdateSchedule(sel.dataset.logkey, { status: sel.value });
+    });
+    wrap.querySelectorAll('.log-wk-note').forEach(inp => {
+      inp.onchange = () => logUpdateSchedule(inp.dataset.logkey, { note: inp.value.trim() });
+    });
+    wrap.querySelectorAll('[data-logwkinv]').forEach(btn => {
+      btn.onclick = () => logMarkInvoiced(btn.dataset.logwkinv, true);
+    });
+    wrap.querySelectorAll('[data-logwkreopen]').forEach(btn => {
+      btn.onclick = () => logMarkInvoiced(btn.dataset.logwkreopen, false);
+    });
+  }
+
+  function logExportWeekCsv() {
+    const wk = logGetActiveWeek();
+    const loads = logCollectAllScheduledHistory()
+      .filter(e => e.isoWeek === wk)
+      .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || norm(a.note || 'zzzz').localeCompare(norm(b.note || 'zzzz')) || a.clientName.localeCompare(b.clientName, 'pt-BR'));
+    if (!loads.length) {
+      alert('Não há cargas registradas nesta semana para exportar.');
+      return;
+    }
+    const header = ['Semana', 'Dia de Saída', 'Dia Semana', 'Transportadora / Rota', 'Status', 'Cód. Cliente', 'Cliente', 'Pedidos', 'Cód. SKU', 'Material / SKU', 'Quantidade', 'Baixado em'];
+    const lines = [header.join(';')];
+    loads.forEach(e => {
+      (e.items.length ? e.items : [{ cod: '', nome: '', qty: e.totalUnits }]).forEach(it => {
+        lines.push([
+          wk,
+          logFmtDateBR(e.effectiveDate),
+          logWeekdayLabel(e.effectiveDate),
+          e.note,
+          e.isInvoiced ? (e.invoicedBy || 'Faturado') : e.status,
+          e.clientCode,
+          e.clientName,
+          e.pedidos.join(' / '),
+          it.cod || '',
+          it.nome || '',
+          logFmtQty(it.qty),
+          e.invoicedAt || ''
+        ].map(escCsv).join(';'));
+      });
+    });
+    downloadTextFile(`Logistica_Programacao_${wk}.csv`, '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+  }
+
+  function logPrintWeekPdf() {
+    const wk = logGetActiveWeek();
+    const loads = logCollectAllScheduledHistory()
+      .filter(e => e.isoWeek === wk)
+      .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || norm(a.note || 'zzzz').localeCompare(norm(b.note || 'zzzz')) || a.clientName.localeCompare(b.clientName, 'pt-BR'));
+    if (!loads.length) {
+      alert('Não há cargas registradas nesta semana para imprimir.');
+      return;
+    }
+    const logoSrc = typeof CTEC_LOGO_BASE64 === 'string' && CTEC_LOGO_BASE64.startsWith('data:image') ? CTEC_LOGO_BASE64 : '';
+    const w = window.open('', '_blank', 'width=1180,height=820');
+    if (!w) { alert('Permita pop-ups para imprimir/salvar o PDF.'); return; }
+
+    const dates = [...new Set(loads.map(x => x.effectiveDate))].sort();
+    const blocksHtml = dates.map(dt => {
+      const dayLoads = loads.filter(x => x.effectiveDate === dt);
+      const dayUnits = dayLoads.reduce((s, x) => s + (Number(x.totalUnits) || 0), 0);
+      const dayKg = dayLoads.reduce((s, x) => s + (Number(x.loadKg) || 0), 0);
+      return `<div class="day">
+        <div class="day-hdr">
+          <div><b>${logWeekdayLabel(dt)} • ${logFmtDateBR(dt)}</b> (${dayLoads.length} carga(s))</div>
+          <div>${logFmtQty(dayUnits)} un. • ~${Math.round(dayKg).toLocaleString('pt-BR')} kg</div>
+        </div>
+        <table>
+          <thead><tr><th style="text-align:left">Rota / Transportadora</th><th style="text-align:left">Cliente</th><th>Pedidos</th><th>Situação</th><th>Qtd. Un.</th><th style="text-align:left">Itens / SKUs</th></tr></thead>
+          <tbody>
+            ${dayLoads.map(e => `<tr class="${e.isInvoiced ? 'inv' : ''}">
+              <td><b>${escHtml(e.note || '—')}</b></td>
+              <td><b>${escHtml(e.clientName)}</b>${e.clientCode ? ` <span class="m">(${escHtml(e.clientCode)})</span>` : ''}</td>
+              <td class="c">${e.pedidos.map(p => '#' + escHtml(p)).join(', ')}</td>
+              <td class="c">${e.isInvoiced ? '<b class="ok">FATURADO</b>' : escHtml(e.status)}</td>
+              <td class="c"><b>${logFmtQty(e.totalUnits)}</b></td>
+              <td>${e.items.map(it => `${escHtml(it.nome)} <b>(${logFmtQty(it.qty)})</b>`).join(' • ')}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    }).join('');
+
+    w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Programação Semanal de Cargas — ${escHtml(wk)}</title>
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:18px;font-size:11px}
+      .hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #d71920;padding-bottom:10px;margin-bottom:14px}
+      .hdr-l{display:flex;align-items:center;gap:12px}
+      .hdr img{height:40px}
+      .hdr h1{margin:0;font-size:17px}
+      .hdr p{margin:2px 0 0;color:#475569}
+      .day{margin-bottom:16px;page-break-inside:avoid}
+      .day-hdr{background:#181c24;color:#fff;padding:8px 10px;display:flex;justify-content:space-between;border-radius:6px 6px 0 0;font-size:11.5px}
+      table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top}
+      th{background:#f1f5f9;font-size:10px;text-transform:uppercase}
+      td.c{text-align:center}
+      tr.inv td{background:#f0fdf4}
+      .ok{color:#15803d}
+      .m{color:#64748b;font-size:10px}
+      @media print{@page{size:landscape;margin:10mm} body{margin:0}}
+    </style></head><body>
+      <div class="hdr">
+        <div class="hdr-l">${logoSrc ? `<img src="${logoSrc}">` : ''}<div><h1>Programação Semanal de Cargas — Logística</h1><p>${escHtml(logFormatWeekRange(wk))}</p></div></div>
+        <div style="text-align:right;color:#475569">Emitido em ${new Date().toLocaleString('pt-BR')}</div>
+      </div>
+      ${blocksHtml}
+      <script>window.onload=function(){setTimeout(function(){window.print()},250)}</script>
+    </body></html>`);
+    w.document.close();
+  }
+
   function logExportAgendaCsv() {
     const days = logComputeDailyWaterfall();
     const header = ['Dia de Saída', 'Cód.', 'Material / SKU', 'Saída no Dia', 'Estoque Disponível', 'Falta Produzir', 'Já no PMP', 'Clientes'];
@@ -1305,6 +1800,7 @@
     const days = logComputeDailyWaterfall();
     logRenderKpisAndHero(days);
     if (logActiveView === 'clientes') logRenderClientsView();
+    else if (logActiveView === 'semanal') logRenderWeeklyScheduleView();
     else if (logActiveView === 'agenda') logRenderAgendaView(days);
     else if (logActiveView === 'skus') logRenderSkuSummaryView();
     else if (logActiveView === 'faturados') logRenderInvoicedView();
@@ -1328,6 +1824,23 @@
 
     if ($('logSearch')) $('logSearch').oninput = logRenderClientsView;
     if ($('logOnlyDeficit')) $('logOnlyDeficit').onchange = logRenderClientsView;
+    if ($('logWeekSelect')) {
+      $('logWeekSelect').onchange = () => {
+        if ($('logWeekSelect').value) {
+          logSelectedWeek = $('logWeekSelect').value;
+          renderLogistics();
+        }
+      };
+    }
+    if ($('logWeekPrev')) $('logWeekPrev').onclick = () => { logSelectedWeek = logShiftIsoWeek(logGetActiveWeek(), -1); renderLogistics(); };
+    if ($('logWeekNext')) $('logWeekNext').onclick = () => { logSelectedWeek = logShiftIsoWeek(logGetActiveWeek(), 1); renderLogistics(); };
+    if ($('logWeekCurrent')) $('logWeekCurrent').onclick = () => { logSelectedWeek = logCurrentIsoWeek(); renderLogistics(); };
+    if ($('logWeekSearch')) $('logWeekSearch').oninput = logRenderWeeklyScheduleView;
+    if ($('logWeekStatusFilter')) $('logWeekStatusFilter').onchange = logRenderWeeklyScheduleView;
+    if ($('logWeekGroupRoute')) $('logWeekGroupRoute').onchange = logRenderWeeklyScheduleView;
+    if ($('logWeekExportCsv')) $('logWeekExportCsv').onclick = logExportWeekCsv;
+    if ($('logWeekPrintPdf')) $('logWeekPrintPdf').onclick = logPrintWeekPdf;
+
     if ($('logAgendaOnlyNeed')) $('logAgendaOnlyNeed').onchange = () => logRenderAgendaView(logComputeDailyWaterfall());
     if ($('logAgendaIncludeUnsched')) $('logAgendaIncludeUnsched').onchange = () => logRenderAgendaView(logComputeDailyWaterfall());
     if ($('logAgendaSearch')) $('logAgendaSearch').oninput = () => logRenderAgendaView(logComputeDailyWaterfall());
@@ -1347,7 +1860,7 @@
     // KPI cards clicaveis para navegacao rapida
     if ($('logCardOpen')) $('logCardOpen').onclick = () => { logClientBucket = 'ALL'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'ALL')); logSetView('clientes'); };
     if ($('logCardUnsched')) $('logCardUnsched').onclick = () => { logClientBucket = 'UNSCHEDULED'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'UNSCHEDULED')); logSetView('clientes'); };
-    if ($('logCardSched')) $('logCardSched').onclick = () => { logClientBucket = 'SCHEDULED'; document.querySelectorAll('#logistica [data-logbucket]').forEach(x => x.classList.toggle('active', x.dataset.logbucket === 'SCHEDULED')); logSetView('clientes'); };
+    if ($('logCardSched')) $('logCardSched').onclick = () => logSetView('semanal');
     if ($('logCardDeficit')) $('logCardDeficit').onclick = () => { if ($('logAgendaOnlyNeed')) $('logAgendaOnlyNeed').checked = true; logSetView('agenda'); };
     if ($('logCardInvoiced')) $('logCardInvoiced').onclick = () => logSetView('faturados');
   }

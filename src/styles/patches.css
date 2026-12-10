@@ -6125,6 +6125,215 @@ body.role-logistica .log-mk-batch {
   border-left-color: #16a34a;
 }
 
+.log-tab-badge.blue {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Sub-aba 2: Programacao Semanal de Cargas (Historico semana a semana e dia a dia) */
+.log-week-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.log-week-picker-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.log-week-inp-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 4px 10px;
+  margin: 0;
+}
+.log-week-inp-wrap small {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.log-week-inp-wrap input[type="week"] {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  outline: none;
+}
+.log-week-range-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: 800;
+}
+.log-week-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.log-week-pill-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.log-week-pill-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.log-week-pill-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+.log-week-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+.log-week-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.log-week-stat {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.log-week-stat small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+.log-week-stat b {
+  display: block;
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.log-week-stat.good { background: #f0fdf4; border-color: #bbf7d0; }
+.log-week-stat.good b { color: #15803d; }
+.log-week-stat.warn { background: #fffbeb; border-color: #fde68a; }
+.log-week-stat.warn b { color: #b45309; }
+
+.log-wday-section {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+.log-wday-section.empty {
+  opacity: 0.72;
+}
+.log-wday-head {
+  background: #181c24;
+  color: #ffffff;
+  padding: 11px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.log-wday-section.today .log-wday-head {
+  background: linear-gradient(135deg, #1d4ed8, #0f172a);
+}
+.log-wday-section.all-done .log-wday-head {
+  background: linear-gradient(135deg, #15803d, #14532d);
+}
+.log-wday-section.empty .log-wday-head {
+  background: #475569;
+  padding: 8px 16px;
+}
+.log-wday-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.log-wday-head-left h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.log-wday-today-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.log-wday-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+}
+.log-wday-empty-msg {
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: #64748b;
+  font-style: italic;
+}
+.log-route-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ede9fe;
+  border: 1px solid #ddd6fe;
+  color: #5b21b6;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.log-status-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.log-status-tag.open { background: #e0f2fe; color: #0369a1; }
+.log-status-tag.ready { background: #fef3c7; color: #b45309; }
+.log-status-tag.invoiced { background: #dcfce7; color: #15803d; }
+
+@media (max-width: 1100px) {
+  .log-week-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1280px) {
   .log-kpi-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

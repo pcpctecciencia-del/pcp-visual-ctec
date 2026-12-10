@@ -13,7 +13,7 @@
 
   <!-- Folhas de Estilo Modulares -->
   <link rel="stylesheet" href="src/styles/main.css?v=124">
-  <link rel="stylesheet" href="src/styles/patches.css?v=134">
+  <link rel="stylesheet" href="src/styles/patches.css?v=137">
 </head>
 <body class="auth-locked">
   <!-- Tela de Login Corporativa C-TEC (Exigida a cada acesso) -->
@@ -1231,9 +1231,10 @@
   <div class="log-top-bar">
     <div class="qa-subtabs" style="margin:0">
       <button type="button" class="active" data-logview="clientes">1. Pedidos por Cliente (Definir Saída)</button>
-      <button type="button" data-logview="agenda">2. Necessidade por Dia de Saída (PCP × Expedição)</button>
-      <button type="button" data-logview="skus">3. Resumo Consolidado por SKU</button>
-      <button type="button" data-logview="faturados">4. Faturados <span id=logCountInvoiced class="log-tab-badge">0</span></button>
+      <button type="button" data-logview="semanal">2. Programação Semanal de Cargas <span id=logCountWeek class="log-tab-badge blue">0</span></button>
+      <button type="button" data-logview="agenda">3. Necessidade por Dia (PCP × Expedição)</button>
+      <button type="button" data-logview="skus">4. Resumo por SKU</button>
+      <button type="button" data-logview="faturados">5. Faturados <span id=logCountInvoiced class="log-tab-badge">0</span></button>
     </div>
     <div class="log-import-inline">
       <button id=logGoImport type="button" class="secondary bo-act-btn">Atualizar PDF em Importações CIGAM</button>
@@ -1258,7 +1259,48 @@
     <div id=logClientsList class="log-clients-stack"></div>
   </div>
 
-  <!-- SUB-ABA 2: NECESSIDADE DE PRODUCAO POR DIA DE SAIDA -->
+  <!-- SUB-ABA 2: PROGRAMACAO SEMANAL DE CARGAS (HISTORICO SEMANA A SEMANA E DIA A DIA) -->
+  <div id=log_view_semanal class="log-view">
+    <div class="bo-toolbar-card log-week-toolbar">
+      <div class="log-week-nav-row">
+        <div class="log-week-picker-group">
+          <button id=logWeekPrev type="button" class="secondary bo-act-btn" title="Semana anterior">◀ Anterior</button>
+          <label class="log-week-inp-wrap">
+            <small>Semana</small>
+            <input id=logWeekSelect type="week">
+          </label>
+          <button id=logWeekCurrent type="button" class="secondary bo-act-btn" title="Ir para a semana atual">Esta Semana</button>
+          <button id=logWeekNext type="button" class="secondary bo-act-btn" title="Próxima semana">Próxima ▶</button>
+          <span id=logWeekRangeLabel class="log-week-range-pill"></span>
+        </div>
+        <div class="bo-actions-right">
+          <button id=logWeekPrintPdf type="button" class="primary bo-act-btn">Imprimir / PDF Semana</button>
+          <button id=logWeekExportCsv type="button" class="secondary bo-act-btn">Exportar Semana (CSV)</button>
+        </div>
+      </div>
+
+      <div id=logWeekQuickPills class="log-week-pills"></div>
+
+      <div class="log-week-filter-row">
+        <input id=logWeekSearch type="search" class="log-inline-search" placeholder="🔍 Filtrar cliente, rota / motorista, nº pedido ou SKU nesta semana...">
+        <select id=logWeekStatusFilter class="log-inv-select">
+          <option value="ALL">Todas as cargas da semana (Abertas + Faturadas)</option>
+          <option value="OPEN">Somente em aberto</option>
+          <option value="INVOICED">Somente já faturadas</option>
+        </select>
+        <label class="bo-check-pill"><input id=logWeekGroupRoute type=checkbox checked> Ordenar por Rota / Transportadora dentro do dia</label>
+      </div>
+
+      <div id=logWeekSummaryStrip class="log-week-summary-strip"></div>
+
+      <div class="qa-tip-inline" style="margin-top:8px">
+        <b>Histórico permanente da Logística:</b> todas as cargas programadas ficam gravadas <b>semana a semana e dia a dia</b>, mesmo depois de serem faturadas (manualmente ou pelo CIGAM). Assim a programação da expedição nunca se perde!
+      </div>
+    </div>
+    <div id=logWeekDaysWrap class="log-agenda-stack"></div>
+  </div>
+
+  <!-- SUB-ABA 3: NECESSIDADE DE PRODUCAO POR DIA DE SAIDA -->
   <div id=log_view_agenda class="log-view">
     <div class="bo-toolbar-card">
       <div class="bo-toolbar-actions" style="border-top:0;padding-top:0">
@@ -1510,7 +1552,7 @@
   <script src="src/js/modules/production-dashboard.js?v=124"></script>
   <script src="src/js/modules/sku-production-analytics.js?v=124"></script>
   <script src="src/js/modules/quality-analysis.js?v=130"></script>
-  <script src="src/js/modules/logistics.js?v=135"></script>
+  <script src="src/js/modules/logistics.js?v=137"></script>
   <script src="src/js/modules/stock-import-init.js?v=131"></script>
 
   <!-- ====================================================================
@@ -1525,6 +1567,6 @@
   <!-- ====================================================================
        Sincronizacao em Nuvem Multi-Usuario (Supabase PostgreSQL + Realtime)
        ==================================================================== -->
-  <script src="src/js/core/supabase-sync.js?v=136"></script>
+  <script src="src/js/core/supabase-sync.js?v=137"></script>
 </body>
 </html>

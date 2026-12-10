@@ -582,6 +582,58 @@ function v106MergeAliases(){
     OPS.mastergreenCadastroV130=true;
   }catch(e){console.error('V130 Mastergreen init',e)}
 
+  // V136: Cadastro de 002393 TEC CLEAN TANK 5L (BOL) (-400) e 002395 SURFA DROP CONTROL 5L (BOL) (-400)
+  try{
+    const BOL_5L_SPECS=[
+      {cod:'002393',produto:'Tec Clean Tank (BOL)',ap:'5',item:'Tec Clean Tank 5L (BOL)',report:'TEC CLEAN TANK 5L (BOL)',formula:'TEC CLEAN TANK',dens:1.03,est:-400},
+      {cod:'002395',produto:'Surfa Drop Control (BOL)',ap:'5',item:'Surfa Drop Control 5L (BOL)',report:'SURFA DROP CONTROL 5L (BOL)',formula:'SURFA DROP CONTROL',dens:1.1,est:-400}
+    ];
+    BOL_5L_SPECS.forEach(spec=>{
+      let row=(D||[]).find(z=>!isSampleSku(z)&&(v106Code(z.cod)===v106Code(spec.cod)||(norm(z.produto)===norm(spec.produto)&&Number(apInfo(z.ap||z.item||'').liters)===Number(spec.ap)&&apInfo(z.ap||z.item||'').kind==='L')));
+      if(!row){
+        row={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:spec.produto,ap:spec.ap,item:spec.item,cod:spec.cod,ref:0,att:0,est:spec.est,atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Próprio',sobDemanda:true,marca:'C-TEC CROP',fabricacao:'Interna',sampleCancelled:false};
+        D.push(row);
+      }else{
+        row.linha='MAPA AGRÍCOLA ADJUVANTES';
+        row.produto=spec.produto;
+        row.ap=spec.ap;
+        row.item=spec.item;
+        row.cod=spec.cod;
+        row.sobDemanda=true;
+        row.marca='C-TEC CROP';
+        row.fabricacao='Interna';
+        if(!OPS.bolControlCleanTank5LV136){
+          if(N(row.est)===null)row.est=spec.est;
+          row.atual=row.atual||now;
+          row.pedidoAtivo=true;
+          row.semPedido=false;
+        }
+      }
+      if(Array.isArray(R)&&R.length){
+        for(let i=R.length-1;i>=0;i--){
+          const r=R[i];
+          if(v106Code(r?.cod)===v106Code(spec.cod)||norm(r?.nome||'')===norm(spec.report)){
+            if(r.est!==undefined&&r.est!==null&&r.est!==''){row.est=r.est;row.atual=now;row.pedidoAtivo=true;row.semPedido=false;}
+            R.splice(i,1);
+          }
+        }
+      }
+      if(typeof BATCH_REFS!=='undefined'&&(BATCH_REFS[spec.produto]===undefined||BATCH_REFS[spec.produto]==='')){
+        BATCH_REFS[spec.produto]=2800;
+      }
+      if(OPS){
+        OPS.formulaLinks=OPS.formulaLinks||{};
+        if(!OPS.formulaLinks[norm(spec.produto)]){
+          OPS.formulaLinks[norm(spec.produto)]={product:spec.produto,formula:spec.formula,relation:'IGUAL',note:`Bolívia — usa a mesma fórmula de ${spec.formula}.`,active:true,line:'MAPA AGRÍCOLA ADJUVANTES',updatedAt:Date.now()};
+        }
+        OPS.density=OPS.density||{};
+        if(!OPS.density[norm(spec.produto)])OPS.density[norm(spec.produto)]=spec.dens;
+      }
+    });
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.bolControlCleanTank5LV136=true;
+  }catch(e){console.error('V136 BOL 5L init',e)}
+
   // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
   try{
     v114UnifySamplesAndSortSectors(false);
@@ -1039,6 +1091,28 @@ find=function(c,n){
       if(c&&!String(mx.cod||'').trim())mx.cod=String(c||'').trim();
       mx.linha='MAPA AGRÍCOLA FERTILIZANTES';mx.produto='MASTERGREEN';mx.ap=mgSz;mx.item=`MASTERGREEN ${mgSz}L`;mx.tipo='Terceirizado';mx.terceiroPedido=true;mx.pedidoAtivo=true;mx.semPedido=false;
       return mx;
+    }
+  }
+  // V136: Reconhecimento automatico de TEC CLEAN TANK (BOL) (002393) e SURFA DROP CONTROL (BOL) (002395) no importador CIGAM
+  if(!(/150\s*ML|\bAMOSTRA\b/i.test(String(n||'')))){
+    const cStrip136=v106Code(c);
+    const isBolName=/\bBOL\b|\(BOL\)|BOLIVIA/.test(phytoNorm);
+    let bol136Prod='';
+    let bol136DefaultSz='';
+    if(cStrip136==='2393'||(phytoNorm.includes('TEC CLEAN TANK')&&isBolName)){bol136Prod='Tec Clean Tank (BOL)';bol136DefaultSz='5';}
+    else if(cStrip136==='2395'||(phytoNorm.includes('SURFA DROP CONTROL')&&isBolName)){bol136Prod='Surfa Drop Control (BOL)';bol136DefaultSz='5';}
+    if(bol136Prod){
+      const bSz=(phytoNorm.match(/\b(1|5|20|50|200)\s*L\b/)||[])[1]||bol136DefaultSz;
+      const bBase=bol136Prod.replace(/\s*\(BOL\)\s*$/i,'').trim();
+      const bItem=`${bBase} ${bSz}L (BOL)`;
+      let bx=(D||[]).find(z=>!isSampleSku(z)&&((cStrip136!=='0'&&v106Code(z.cod)===cStrip136)||(norm(z.produto)===norm(bol136Prod)&&Number(apInfo(z.ap||z.item||'').liters)===Number(bSz)&&apInfo(z.ap||z.item||'').kind==='L')));
+      if(!bx){
+        bx={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:bol136Prod,ap:bSz,item:bItem,cod:String(c||'').trim(),ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Próprio',sobDemanda:true,marca:'C-TEC CROP',fabricacao:'Interna'};
+        D.push(bx);
+      }
+      if(c&&!String(bx.cod||'').trim())bx.cod=String(c||'').trim();
+      bx.linha='MAPA AGRÍCOLA ADJUVANTES';bx.produto=bol136Prod;bx.ap=bSz;bx.item=bItem;bx.sobDemanda=true;bx.pedidoAtivo=true;bx.semPedido=false;
+      return bx;
     }
   }
   if(rule){

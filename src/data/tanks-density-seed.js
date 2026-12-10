@@ -2311,6 +2311,36 @@ const TANK_MASTER= [
     "altTank": "",
     "altKg": null,
     "note": "Fertilizante CROP terceirizado (batelada padrão 2.800 kg, densidade 1,20)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "Tec Clean Tank (BOL)",
+    "manufacturing": "Próprio",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Bolívia — mesma linha e tanque padrão do Tec Clean Tank (Tanque 4-F)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "Surfa Drop Control (BOL)",
+    "manufacturing": "Próprio",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Bolívia — mesma linha e tanque padrão do Surfa Drop Control (Tanque 4-F)."
   }
 ];
 
@@ -2379,7 +2409,9 @@ const DENSITY_SEED= {
   "PEROLA GREEN": 1.1,
   "PHYTOMAIS": 1.15,
   "SURFA DROP NEUTROL (BOL)": 1.02,
-  "MASTERGREEN": 1.2
+  "MASTERGREEN": 1.2,
+  "TEC CLEAN TANK (BOL)": 1.03,
+  "SURFA DROP CONTROL (BOL)": 1.1
 };
 
 const FORMULA_DENSITY= {
@@ -2435,7 +2467,9 @@ const FORMULA_DENSITY= {
   "PEROLA GREEN": 1.1,
   "PHYTOMAIS": 1.15,
   "SURFA DROP NEUTROL (BOL)": 1.02,
-  "MASTERGREEN": 1.2
+  "MASTERGREEN": 1.2,
+  "TEC CLEAN TANK (BOL)": 1.03,
+  "SURFA DROP CONTROL (BOL)": 1.1
 };
 
 const DENSITY_NOTES= {

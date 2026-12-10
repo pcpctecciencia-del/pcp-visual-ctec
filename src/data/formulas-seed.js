@@ -6113,5 +6113,21 @@ const PROD_FORMULA= [
     "note": "Fertilizante CROP terceirizado (2.800 kg padrão, densidade 1,20).",
     "active": true,
     "line": "MAPA AGRÍCOLA FERTILIZANTES"
+  },
+  {
+    "product": "Tec Clean Tank (BOL)",
+    "formula": "TEC CLEAN TANK",
+    "relation": "IGUAL",
+    "note": "Bolívia — usa a mesma fórmula do Tec Clean Tank.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "Surfa Drop Control (BOL)",
+    "formula": "SURFA DROP CONTROL",
+    "relation": "IGUAL",
+    "note": "Bolívia — usa a mesma fórmula do Surfa Drop Control.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
   }
 ];

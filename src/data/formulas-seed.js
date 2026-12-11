@@ -6129,5 +6129,21 @@ const PROD_FORMULA= [
     "note": "Bolívia — usa a mesma fórmula do Surfa Drop Control.",
     "active": true,
     "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "CEPAL CONTROL",
+    "formula": "SURFA DROP CONTROL",
+    "relation": "IGUAL",
+    "note": "Terceirizado CEPAL — usa a mesma fórmula do Surfa Drop Control.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
+  },
+  {
+    "product": "CEPAL NEUTROL",
+    "formula": "SURFA DROP NEUTROL",
+    "relation": "IGUAL",
+    "note": "Terceirizado CEPAL — usa a mesma fórmula do Surfa Drop Neutrol.",
+    "active": true,
+    "line": "MAPA AGRÍCOLA ADJUVANTES"
   }
 ];

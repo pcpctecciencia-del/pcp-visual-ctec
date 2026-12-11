@@ -834,7 +834,8 @@
         OPS?.phytomaisCadastroV127 &&
         OPS?.neutrolBolCadastroV129 &&
         OPS?.mastergreenCadastroV130 &&
-        OPS?.bolControlCleanTank5LV136
+        OPS?.bolControlCleanTank5LV136 &&
+        OPS?.cepalControlNeutrolV139
       );
       try { if (typeof window.applyFormulaOverrides === 'function') window.applyFormulaOverrides(); } catch (e) {}
       try { if (typeof window.v102Run === 'function') window.v102Run(); } catch (e) {}
@@ -850,7 +851,8 @@
         OPS?.phytomaisCadastroV127 ||
         OPS?.neutrolBolCadastroV129 ||
         OPS?.mastergreenCadastroV130 ||
-        OPS?.bolControlCleanTank5LV136
+        OPS?.bolControlCleanTank5LV136 ||
+        OPS?.cepalControlNeutrolV139
       );
 
       origSave();

@@ -5023,6 +5023,36 @@ const PACKAGING_MASTER= [
     },
     "sample": "BRANCA",
     "note": "Bolívia — C-TEC CROP 5L Modelo B"
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "CEPAL CONTROL",
+    "brand": "TERCEIRIZADO",
+    "packs": {
+      "1L": { "color": "BRANCA", "model": "C" },
+      "5L": { "color": "BRANCA", "model": "B" },
+      "20L": { "color": "BRANCA", "model": "C" },
+      "50L": { "color": "BRANCA", "model": "C" },
+      "200L": { "color": "PRATA", "model": "C" },
+      "1000L": { "color": "IBC", "model": "C" }
+    },
+    "sample": "BRANCA",
+    "note": "Terceirizado CEPAL — Adjuvante CROP (5L Modelo B)"
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "CEPAL NEUTROL",
+    "brand": "TERCEIRIZADO",
+    "packs": {
+      "1L": { "color": "BRANCA", "model": "C" },
+      "5L": { "color": "BRANCA", "model": "B" },
+      "20L": { "color": "BRANCA", "model": "C" },
+      "50L": { "color": "BRANCA", "model": "C" },
+      "200L": { "color": "PRATA", "model": "C" },
+      "1000L": { "color": "IBC", "model": "C" }
+    },
+    "sample": "BRANCA",
+    "note": "Terceirizado CEPAL — Adjuvante CROP (5L Modelo B)"
   }
 ];
 

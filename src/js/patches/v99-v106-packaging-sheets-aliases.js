@@ -634,6 +634,50 @@ function v106MergeAliases(){
     OPS.bolControlCleanTank5LV136=true;
   }catch(e){console.error('V136 BOL 5L init',e)}
 
+  // V139: Cadastro completo de CEPAL CONTROL (mesma formula Surfa Drop Control) e CEPAL NEUTROL (mesma formula Surfa Drop Neutrol), ja liberados para producao
+  try{
+    const CEPAL_SPECS=[
+      {produto:'CEPAL CONTROL',formula:'SURFA DROP CONTROL',dens:1.1,note:'Terceirizado CEPAL — mesma fórmula do Surfa Drop Control.'},
+      {produto:'CEPAL NEUTROL',formula:'SURFA DROP NEUTROL',dens:1.02,note:'Terceirizado CEPAL — mesma fórmula do Surfa Drop Neutrol.'}
+    ];
+    CEPAL_SPECS.forEach(spec=>{
+      ['1','5','20','50','200'].forEach(ap=>{
+        const itemName=`${spec.produto} ${ap}L`;
+        let row=(D||[]).find(z=>norm(z.produto)===norm(spec.produto)&&!isSampleSku(z)&&Number(apInfo(z.ap||z.item||'').liters)===Number(ap)&&apInfo(z.ap||z.item||'').kind==='L');
+        if(!row){
+          row={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:spec.produto,ap,item:itemName,cod:'',ref:0,att:0,est:'',atual:now,pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna',sampleCancelled:false};
+          D.push(row);
+        }else{
+          row.linha='MAPA AGRÍCOLA ADJUVANTES';
+          row.produto=spec.produto;
+          row.ap=ap;
+          row.item=itemName;
+          row.tipo='Terceirizado';
+          row.terceiroPedido=true;
+          row.marca='Terceirizada';
+          row.fabricacao='Interna';
+          if(!OPS.cepalControlNeutrolV139){
+            row.pedidoAtivo=true;
+            row.semPedido=false;
+          }
+        }
+      });
+      if(typeof BATCH_REFS!=='undefined'&&(BATCH_REFS[spec.produto]===undefined||BATCH_REFS[spec.produto]==='')){
+        BATCH_REFS[spec.produto]=2800;
+      }
+      if(OPS){
+        OPS.formulaLinks=OPS.formulaLinks||{};
+        if(!OPS.formulaLinks[norm(spec.produto)]){
+          OPS.formulaLinks[norm(spec.produto)]={product:spec.produto,formula:spec.formula,relation:'IGUAL',note:spec.note,active:true,line:'MAPA AGRÍCOLA ADJUVANTES',updatedAt:Date.now()};
+        }
+        OPS.density=OPS.density||{};
+        if(!OPS.density[norm(spec.produto)])OPS.density[norm(spec.produto)]=spec.dens;
+      }
+    });
+    if(typeof window.applyFormulaOverrides==='function')window.applyFormulaOverrides();
+    OPS.cepalControlNeutrolV139=true;
+  }catch(e){console.error('V139 Cepal init',e)}
+
   // V114: Vinculo completo de todos os produtos com suas amostras 150 ML (incluindo Iodo Block 212) + Ordenacao padrao de setores
   try{
     v114UnifySamplesAndSortSectors(false);
@@ -1113,6 +1157,24 @@ find=function(c,n){
       if(c&&!String(bx.cod||'').trim())bx.cod=String(c||'').trim();
       bx.linha='MAPA AGRÍCOLA ADJUVANTES';bx.produto=bol136Prod;bx.ap=bSz;bx.item=bItem;bx.sobDemanda=true;bx.pedidoAtivo=true;bx.semPedido=false;
       return bx;
+    }
+  }
+  // V139: Reconhecimento automatico de CEPAL CONTROL e CEPAL NEUTROL no importador CIGAM
+  if(/\bCEPAL\b/.test(phytoNorm)&&!(/150\s*ML|\bAMOSTRA\b/i.test(String(n||'')))){
+    let cepalProd='';
+    if(/\bCONTROL\b/.test(phytoNorm))cepalProd='CEPAL CONTROL';
+    else if(/\bNEUTROL\b/.test(phytoNorm))cepalProd='CEPAL NEUTROL';
+    const cpSz=(phytoNorm.match(/\b(1|5|20|50|200)\s*(?:L|KG)\b/)||[])[1];
+    if(cepalProd&&cpSz){
+      const cpItem=`${cepalProd} ${cpSz}L`;
+      let cx=(D||[]).find(z=>!isSampleSku(z)&&norm(z.produto)===norm(cepalProd)&&Number(apInfo(z.ap||z.item||'').liters)===Number(cpSz)&&apInfo(z.ap||z.item||'').kind==='L');
+      if(!cx){
+        cx={linha:'MAPA AGRÍCOLA ADJUVANTES',produto:cepalProd,ap:cpSz,item:cpItem,cod:String(c||'').trim(),ref:0,att:0,est:'',atual:'',pedidoAtivo:true,semPedido:false,hist:[],tipo:'Terceirizado',terceiroPedido:true,marca:'Terceirizada',fabricacao:'Interna'};
+        D.push(cx);
+      }
+      if(c&&!String(cx.cod||'').trim())cx.cod=String(c||'').trim();
+      cx.linha='MAPA AGRÍCOLA ADJUVANTES';cx.produto=cepalProd;cx.ap=cpSz;cx.item=cpItem;cx.tipo='Terceirizado';cx.terceiroPedido=true;cx.pedidoAtivo=true;cx.semPedido=false;
+      return cx;
     }
   }
   if(rule){

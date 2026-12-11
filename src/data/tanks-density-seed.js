@@ -2341,6 +2341,36 @@ const TANK_MASTER= [
     "altTank": "",
     "altKg": null,
     "note": "Bolívia — mesma linha e tanque padrão do Surfa Drop Control (Tanque 4-F)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "CEPAL CONTROL",
+    "manufacturing": "Terceirizado",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Terceirizado CEPAL — mesma fórmula e tanque padrão do Surfa Drop Control (Tanque 4-F)."
+  },
+  {
+    "line": "MAPA AGRÍCOLA ADJUVANTES",
+    "product": "CEPAL NEUTROL",
+    "manufacturing": "Terceirizado",
+    "rule": "Flexível",
+    "mainTank": "4-F",
+    "capacityL": 3000,
+    "fullKg": 2800,
+    "halfKg": 1400,
+    "minKg": 1200,
+    "allowAlt": "Não",
+    "altTank": "",
+    "altKg": null,
+    "note": "Terceirizado CEPAL — mesma fórmula e tanque padrão do Surfa Drop Neutrol (Tanque 4-F)."
   }
 ];
 
@@ -2411,7 +2441,9 @@ const DENSITY_SEED= {
   "SURFA DROP NEUTROL (BOL)": 1.02,
   "MASTERGREEN": 1.2,
   "TEC CLEAN TANK (BOL)": 1.03,
-  "SURFA DROP CONTROL (BOL)": 1.1
+  "SURFA DROP CONTROL (BOL)": 1.1,
+  "CEPAL CONTROL": 1.1,
+  "CEPAL NEUTROL": 1.02
 };
 
 const FORMULA_DENSITY= {
@@ -2469,7 +2501,9 @@ const FORMULA_DENSITY= {
   "SURFA DROP NEUTROL (BOL)": 1.02,
   "MASTERGREEN": 1.2,
   "TEC CLEAN TANK (BOL)": 1.03,
-  "SURFA DROP CONTROL (BOL)": 1.1
+  "SURFA DROP CONTROL (BOL)": 1.1,
+  "CEPAL CONTROL": 1.1,
+  "CEPAL NEUTROL": 1.02
 };
 
 const DENSITY_NOTES= {
